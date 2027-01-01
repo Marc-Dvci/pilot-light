@@ -3,7 +3,7 @@ import { ring } from "../core/flames";
 import { lightWeeks } from "../core/light";
 import { DAY } from "../core/log";
 import { fill, goneOut, order, pilotMinutes, type Choice } from "../core/plan";
-import { extraSets, watch, type Watch } from "../core/watch";
+import { extraSets, IN_A_ROW, watch, type Watch } from "../core/watch";
 import { length, pace, usualWeek, START } from "../core/week";
 import { Hob } from "./Hob";
 import { Knob, type Stop } from "./Knob";
@@ -12,7 +12,7 @@ import { Save } from "./Save";
 import { iso, keepSettings, noon, readSettings, type Settings } from "./settings";
 import { useLog, type Log } from "./useLog";
 import { Week } from "./Week";
-import { day, headline, list, many, number, plain, saved, time, times, capital } from "./words";
+import { day, headline, list, many, number, plain, saved, time, times, capital, dose, type Unit } from "./words";
 
 const NOTICES: Record<string, string> = {
   declined: "Hevy wasn't connected, because access was declined. You can connect at any time.",
@@ -90,10 +90,7 @@ export function App() {
   const [title, lead] = ((): [string, string] => {
     if (reads !== undefined) return [reading(reads), "One flame for every set of your usual week."];
     if (watched && atPilot)
-      return [
-        progress(watched, now),
-        `${capital(number(watched.workouts.length))} short ${watched.workouts.length === 1 ? "workout" : "workouts"} done. The next one takes ${time(minutes)}. ${whose} usual week is ${time(usual.minutes)}.`,
-      ];
+      return [progress(watched, now), since(watched, time(minutes), time(usual.minutes), log.unit)];
     const more = kept - setsOf(fill(steps, sessions, perSet, pilot));
     const shown = {
       sessions,
@@ -288,6 +285,17 @@ function progress({ since, lifts }: Watch, now: number): string {
     : `${week}: all ${number(lifts.length)} lifts are holding.`;
 }
 
+/** Why, in the lifter's own numbers, and what comes next. */
+function since({ lifts, workouts }: Watch, next: string, usual: string, unit: Unit): string {
+  const slipped = lifts.find((l) => l.state === "slipped");
+  const last = slipped?.results.slice(-IN_A_ROW).map((r) => dose(r.set, unit));
+  const why =
+    slipped && last
+      ? `The usual set is ${dose(slipped.lift.best, unit)}, and the last ${number(IN_A_ROW)} were ${list(last)}.`
+      : `${capital(number(workouts.length))} short ${workouts.length === 1 ? "workout" : "workouts"} done.`;
+  return `${why} The next workout takes ${next}${slipped ? " with the extra set" : ""}, where the usual week takes ${usual}.`;
+}
+
 function explain(atPilot: boolean, sessions: number, from: number, perSet: number, mine: boolean): string {
   const pace =
     from > 0
@@ -313,7 +321,7 @@ function Failed({ retry }: { retry: () => void }) {
 function Account({ log, onLeave }: { log: Log; onLeave: () => void }) {
   return (
     <div className="account">
-      <span>{log.mine ? log.username : "Example"}</span>
+      <span className={log.mine ? undefined : "is-example"}>{log.mine ? log.username : "Example"}</span>
       {log.mine ? (
         <button className="soft" onClick={onLeave}>
           Disconnect

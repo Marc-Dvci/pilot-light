@@ -43,7 +43,7 @@ export function Hob({ ring, kept, total, usual }: { ring: Ring; kept: number; to
       {plain ? <img src={still} alt="" /> : <canvas ref={canvas} />}
       <p className="cap" aria-hidden="true">
         <b>{kept === 1 ? "1 set" : `${kept} sets`}</b>
-        <span>{usual ? "in the usual week" : `of the usual ${total}`}</span>
+        <span>{usual ? "a week, as usual" : `instead of ${total}`}</span>
       </p>
       {labels.map(({ muscle: m, x, y, kept: k, helped }) => (
         <span
@@ -55,6 +55,9 @@ export function Hob({ ring, kept, total, usual }: { ring: Ring; kept: number; to
           {capital(muscle(m))}
         </span>
       ))}
+      <figcaption>
+        One flame for each set. <span>A small one: the muscle helps in another lift.</span>
+      </figcaption>
     </figure>
   );
 }

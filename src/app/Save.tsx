@@ -83,9 +83,10 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
   return (
     <div className="preview" role="group" aria-label="What goes to Hevy">
       <p>
-        {again ? "Hevy updates" : "Hevy gets"}{" "}
-        {list(sessions.map((x, i) => `${titles[i] ?? NAME}: ${many(x.lifts.length, "exercise")}, ${time(x.minutes)}`))}.
-        Your own routines stay as they are.
+        {again ? "This updates" : "This adds"}{" "}
+        {list(sessions.map((x, i) => `${titles[i] ?? NAME} (${many(x.lifts.length, "exercise")}, ${time(x.minutes)})`))}{" "}
+        {again ? "in" : "to"} your Hevy routines. Your own stay as they are, and you can delete{" "}
+        {sessions.length === 1 ? "this one" : "these"} in Hevy at any time.
       </p>
       <details>
         <summary>Read the notes that go with it</summary>

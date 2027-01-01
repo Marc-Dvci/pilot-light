@@ -24,8 +24,11 @@ test.describe("the example", () => {
   for (const size of SIZES)
     test(`fits a ${size.name}`, async ({ page }) => {
       await page.setViewportSize(size);
+      await page.route("**/api/session", (r) => r.fulfill({ json: { connected: false, signIn: true } }));
       await page.goto("/");
       await expect(h1(page)).toHaveText(PILOT);
+      await expect(page.getByRole("link", { name: "Connect Hevy", exact: true })).toBeVisible();
+      expect((await page.locator(".logo").boundingBox())!.height, "the name stays on one line").toBeLessThan(50);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
       const main = (await page.locator(size.width < 500 ? "h1" : ".dials").boundingBox())!;
       expect(main.y + main.height, "the knob, or the answer on a phone, is in the window").toBeLessThan(size.height);
@@ -35,7 +38,11 @@ test.describe("the example", () => {
       // Nothing that is written lies over something else that is written.
       const over = await page.evaluate(() => {
         const box = (e: Element) => e.getBoundingClientRect();
-        const all = [...document.querySelectorAll(".muscle, .cap, h1, .controls .lead, .sentence, .stove .main")];
+        const all = [
+          ...document.querySelectorAll(
+            ".logo, .account > *, .muscle, .cap, .hob figcaption, h1, .controls .lead, .sentence, .stove .main",
+          ),
+        ];
         return all.flatMap((a, i) =>
           all.slice(i + 1).flatMap((b) => {
             const [p, q] = [box(a), box(b)];
@@ -145,6 +152,9 @@ test.describe("the example", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "See it three weeks later" }).click();
     await expect(h1(page)).toHaveText("Week 3: Bent Over Row slipped, so it gets one more set.");
+    await expect(page.locator(".controls .lead")).toContainText(
+      "The usual set is 70\u00a0kg × 8, and the last two were 70\u00a0kg × 6 and 70\u00a0kg × 5.",
+    );
     await expect(row(page, "Bent Over Row")).toContainText("2 hard sets");
     await expect(row(page, "Bent Over Row")).toContainText("slipped");
     await expect(row(page, "Bench Press")).toContainText("holding");
@@ -334,7 +344,9 @@ test.describe("a connected account", () => {
   test("saves one routine, only after showing what goes to Hevy", async ({ page }) => {
     const { routines, writes } = await connect(page);
     await page.getByRole("button", { name: "Save it in Hevy" }).click();
-    await expect(page.locator(".preview")).toContainText("Hevy gets Pilot Light: 4 exercises, 44 minutes.");
+    await expect(page.locator(".preview")).toContainText(
+      "This adds Pilot Light (4 exercises, 44 minutes) to your Hevy routines.",
+    );
     await page.getByText("Read the notes that go with it").click();
     await expect(page.locator(".preview li")).toHaveCount(5);
     await expect(page.locator(".preview li").first()).toContainText(

@@ -25,6 +25,11 @@ export function Week({ sessions, resting, watched, unit, choices, onChoose }: Pr
               Workout {i + 1} <small>{time(s.minutes)}</small>
             </h3>
           )}
+          {watched.size > 0 && (
+            <p className="columns-head" aria-hidden="true">
+              <span>Best set, week by week</span>
+            </p>
+          )}
           <ul className={watched.size > 0 ? "seen" : undefined}>
             {s.lifts.map((l) => (
               <Row
@@ -135,7 +140,7 @@ function Results({ seen, unit }: { seen: Watched; unit: Unit }) {
   const weight = seen.lift.best.kg;
   return (
     <span className={`results is-${seen.state}`}>
-      <span aria-label="Your short workouts so far">
+      <span>
         {seen.results.map((r, i) => (
           <span key={i} className={r.low ? "low" : undefined}>
             {r.set.kg === weight && r.set.reps ? r.set.reps : dose(r.set, unit)}

@@ -87,6 +87,9 @@ export function Knob({ stops, now, onTurn }: Props) {
             </text>
           );
         })}
+        <text x={50} y={96}>
+          minutes
+        </text>
       </svg>
       <img src={knob} alt="" draggable={false} />
       <i style={{ rotate: `${angleOf(stops, now)}deg` }} />
