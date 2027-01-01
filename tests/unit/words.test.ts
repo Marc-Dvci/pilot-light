@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { about, dose, headline, list, muscle, noteFor, saved, step, time, times, weight } from "../../src/app/words";
 import { isOurs } from "../../src/core/log";
 import { fill, order, pilotMinutes } from "../../src/core/plan";
-import { routineTitle, toBody } from "../../src/core/save";
+import { MARK, routineTitle, toBody } from "../../src/core/save";
 import { usualWeek } from "../../src/core/week";
 import { id, NAMES, NOW, set, weeks } from "./make";
 
@@ -13,7 +13,7 @@ const [session] = fill(steps, 1, 4, pilotMinutes(steps, 1, 4));
 describe("a routine for Hevy", () => {
   const body = toBody(
     session!,
-    routineTitle(0, 1),
+    routineTitle(0),
     about(NOW),
     (l) => noteFor(l, "kg"),
     2.5,
@@ -27,8 +27,8 @@ describe("a routine for Hevy", () => {
   }[];
   it("has a name that this app recognises later", () => {
     expect(body.title).toBe("Pilot Light");
-    expect([0, 1].map((i) => routineTitle(i, 2))).toEqual(["Pilot Light 1", "Pilot Light 2"]);
-    expect(isOurs(routineTitle(1, 2))).toBe(true);
+    expect([0, 1].map(routineTitle)).toEqual(["Pilot Light", "Pilot Light 2"]);
+    expect(isOurs(routineTitle(1))).toBe(true);
   });
   it("carries the lighter sets, the hard one, the lifter's rest and a note", () => {
     const squat = exercises.find((e) => e.exercise_template_id === id(NAMES.SQUAT))!;
@@ -45,6 +45,10 @@ describe("a routine for Hevy", () => {
     expect(squat.pinned_notes[0]!.content).toMatch(
       /^One hard set\. Match 6 reps or beat them, at your usual weight \(100\u00a0kg × 6 on \d+ \w+( \d+)?\)\.$/,
     );
+  });
+  it("signs every note, so that a routine can be told from one that only has the name", () => {
+    for (const e of exercises) expect(e.pinned_notes[0]!.content).toContain(MARK);
+    expect(noteFor({ ...session!.lifts[0]!, sets: 3 }, "kg")).toContain(MARK);
   });
   it("says why there are two sets after a slip", () =>
     expect(noteFor({ ...session!.lifts[0]!, sets: 2 }, "kg", true)).toMatch(

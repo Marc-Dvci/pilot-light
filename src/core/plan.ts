@@ -191,9 +191,9 @@ export function fill(steps: Step[], sessions: number, perSet: number, minutes: n
 }
 
 /** The muscles of the usual week that a plan leaves out. */
-export function goneOut(usual: Usual, sessions: Session[]): Muscle[] {
+export function goneOut(usual: Usual, sessions: Session[], choices: Record<string, Choice> = {}): Muscle[] {
   const got = reach(sessions.flatMap((s) => s.lifts.map((l) => l.lift)));
-  return [...trained(usual.lifts)]
+  return [...trained(usual.lifts.filter((l) => choices[l.id] !== "out"))]
     .filter(([m]) => (got.get(m) ?? 0) < enough(m))
     .sort((a, b) => b[1] - a[1])
     .map(([m]) => m);

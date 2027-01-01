@@ -56,7 +56,10 @@ export function Week({ sessions, resting, watched, unit, choices, onChoose }: Pr
               <li key={l.id}>
                 <span>
                   {resting.some((o) => o !== l && plain(o.title) === plain(l.title)) ? l.title : plain(l.title)}{" "}
-                  <small>{dose(l.best, unit)}</small>
+                  <small>
+                    {dose(l.best, unit)}
+                    {choices[l.id] === "out" && ", left out by you"}
+                  </small>
                 </span>
                 <button className="link" onClick={() => onChoose(l.id, "keep")} aria-label={`Keep it: ${l.title}`}>
                   Keep it
@@ -82,7 +85,6 @@ interface RowProps {
 function Row({ planned, seen, unit, choice, open, onOpen, onChoose }: RowProps) {
   const { lift, sets, warmUps } = planned;
   const { main, helps } = keeps(lift);
-  const slipped = seen?.state === "slipped";
   return (
     <li className="row">
       <button className="line" aria-expanded={open} onClick={onOpen}>
@@ -110,7 +112,7 @@ function Row({ planned, seen, unit, choice, open, onOpen, onChoose }: RowProps) 
             done on {day(lift.best.start)}. You usually do {many(Math.round(lift.weekly * 10) / 10, "set")} a week.
           </p>
           <p>
-            Hevy shows this note on the exercise: <q>{noteFor(planned, unit, slipped)}</q>
+            Hevy shows this note on the exercise: <q>{noteFor(planned, unit, (seen?.slips ?? 0) > 0)}</q>
           </p>
           <div className="actions">
             {(["as proposed", "keep", "out"] as const).map((c) => (
@@ -120,7 +122,7 @@ function Row({ planned, seen, unit, choice, open, onOpen, onChoose }: RowProps) 
                 aria-pressed={(choice ?? "as proposed") === c}
                 onClick={() => onChoose(lift.id, c === "as proposed" ? undefined : c)}
               >
-                {c === "keep" ? "Always keep it" : c === "out" ? "Leave it out" : "As proposed"}
+                {c === "keep" ? "Keep it" : c === "out" ? "Leave it out" : "As proposed"}
               </button>
             ))}
           </div>

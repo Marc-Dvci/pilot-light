@@ -37,6 +37,7 @@ describe("small things", () => {
   it.each([
     ["Pilot Light", true],
     ["pilot light 2", true],
+    ["Pilot Light Day", false],
     [" Pilot Light ", true],
     ["My Pilot Light", false],
     ["Push", false],
@@ -56,6 +57,11 @@ describe("an exercise", () => {
     const row = exercise(id("Bent Over Row (Barbell)"), "");
     expect(row).toMatchObject({ main: "back", helps: ["biceps", "forearms"], cardio: false });
     expect(exercise(id("Pull Up"), "").main).toBe("back");
+  });
+  it("doesn't credit the hamstrings with a squat, and does with a hinge", () => {
+    expect(exercise(id("Squat (Barbell)"), "").helps).toEqual(["glutes"]);
+    expect(exercise(id("Leg Press (Machine)"), "").helps).not.toContain("hamstrings");
+    expect(exercise(id("Deadlift (Barbell)"), "").helps).toContain("hamstrings");
   });
   it("keeps cardio and yoga out of the plan", () => {
     expect(exercise(id("Treadmill"), "").cardio).toBe(true);

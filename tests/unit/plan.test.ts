@@ -87,6 +87,12 @@ describe("the sets that fit", () => {
     expect(out).toContain("abdominals");
     expect(out.length).toBeLessThan(5);
   });
+  it("doesn't miss a muscle that the lifter has left out", () => {
+    const choices = { [id(NAMES.SQUAT)]: "out" } as const;
+    const week = fill(order(usual, { choices }), 1, 4, 60);
+    expect(goneOut(usual, week)).toEqual(["quadriceps"]);
+    expect(goneOut(usual, week, choices)).toEqual([]);
+  });
   it("puts the big lifts first and keeps the lighter sets lighter", () => {
     const [s] = fill(steps, 1, 4, 44);
     expect(s!.lifts.at(-1)!.lift.title).toBe(NAMES.CRUNCH);

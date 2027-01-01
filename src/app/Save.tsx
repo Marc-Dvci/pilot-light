@@ -6,7 +6,10 @@ import * as hevy from "../hevy/client";
 import { noon, type Settings } from "./settings";
 import { about, list, many, noteFor, step, time, type Unit } from "./words";
 
-type State = { at: "idle" | "preview" | "saving" | "done" } | { at: "failed"; saved: number; full: boolean };
+type State =
+  | { at: "idle" | "preview" | "saving" }
+  | { at: "done"; spare: string[] }
+  | { at: "failed"; saved: number; full: boolean };
 
 interface Props {
   sessions: Session[];
@@ -21,7 +24,7 @@ interface Props {
 /** The short week as routines: shown first, then saved in Hevy. */
 export function Save({ sessions, settings, unit, connected, again, slipped }: Props) {
   const [state, setState] = useState<State>({ at: "idle" });
-  const titles = sessions.map((_, i) => routineTitle(i, sessions.length));
+  const titles = sessions.map((_, i) => routineTitle(i));
   const note = about(noon(settings.until));
 
   const save = async () => {
@@ -31,9 +34,8 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
       const routines = await hevy.routines();
       for (const [i, s] of sessions.entries()) {
         const title = titles[i] ?? NAME;
-        const old = routines.find((r) => r.title === title);
-        const rest = (id: string) =>
-          routines.find((r) => !r.title.startsWith(NAME) && r.rests[id])?.rests[id] ?? old?.rests[id] ?? null;
+        const old = routines.find((r) => r.ours && r.title === title);
+        const rest = (id: string) => routines.find((r) => !r.ours && r.rests[id])?.rests[id] ?? old?.rests[id] ?? null;
         const body = toBody(
           s,
           title,
@@ -46,7 +48,7 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
         else await hevy.addRoutine({ ...body, folder_id: null });
         saved++;
       }
-      setState({ at: "done" });
+      setState({ at: "done", spare: routines.filter((r) => r.ours && !titles.includes(r.title)).map((r) => r.title) });
     } catch (e) {
       setState({ at: "failed", saved, full: e instanceof hevy.HevyError && e.code === "routine-limit-exceeded" });
     }
@@ -67,6 +69,8 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
       <p role="status" className="said">
         Saved. {list(titles)} {titles.length === 1 ? "is" : "are"} in your Hevy routines. Start{" "}
         {titles.length === 1 ? "it" : "one"} at the gym, then come back here to see what held.
+        {state.spare.length > 0 &&
+          ` ${list(state.spare)} ${state.spare.length === 1 ? "is" : "are"} no longer part of it, and you can delete ${state.spare.length === 1 ? "it" : "them"} in Hevy.`}
       </p>
     );
   if (state.at === "failed")

@@ -1,7 +1,11 @@
 import { NAME } from "./log";
 import { setsFor, type PlannedLift, type Session } from "./plan";
 
-export const routineTitle = (index: number, sessions: number): string => (sessions > 1 ? `${NAME} ${index + 1}` : NAME);
+/** The first one keeps its name however many there are, so that another number of workouts a week changes it instead of adding to it. */
+export const routineTitle = (index: number): string => (index > 0 ? `${NAME} ${index + 1}` : NAME);
+
+/** Every note of this app says it. Hevy doesn't return the notes of a routine itself, so those of its exercises tell ours from one that only has the name. */
+export const MARK = "hard set";
 
 export interface Body {
   title: string;

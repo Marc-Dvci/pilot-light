@@ -150,7 +150,7 @@ test.describe("the example", () => {
 
   test("shows the same lifter three weeks later, with a lift that slipped", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "See it three weeks later" }).click();
+    await page.getByRole("button", { name: "See it after three short weeks" }).click();
     await expect(h1(page)).toHaveText("Week 3: Bent Over Row slipped, so it gets one more set.");
     await expect(page.locator(".controls .lead")).toContainText(
       "The usual set is 70\u00a0kg × 8, and the last two were 70\u00a0kg × 6 and 70\u00a0kg × 5.",
@@ -171,7 +171,7 @@ test.describe("the example", () => {
 
   test("passes the accessibility rules, closed and open, on every page", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "See it three weeks later" }).click();
+    await page.getByRole("button", { name: "See it after three short weeks" }).click();
     for (const open of [false, true]) {
       if (open) await page.locator(".line").nth(2).click();
       const { violations } = await new AxeBuilder({ page }).analyze();
@@ -202,7 +202,7 @@ test.describe("with movement", () => {
     });
     await page.goto("/");
     await expect(page.locator(".cap")).toContainText("67 sets");
-    await expect(page.locator(".cap")).toContainText("5 sets");
+    await expect(page.locator(".cap")).toContainText("6 sets");
     await expect(knob(page)).toHaveAttribute("aria-valuetext", /the pilot light$/);
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.1);
   });
@@ -383,6 +383,43 @@ test.describe("a connected account", () => {
     expect(writes).toEqual(["POST routines", "PUT routines/new-1"]);
   });
 
+  test("leaves alone a routine that only has the same name", async ({ page }) => {
+    const { routines, writes } = await connect(page);
+    routines.push({ id: "theirs", title: "Pilot Light", exercises: [{ exercise_template_id: id("Plank") }] });
+    await page.getByRole("button", { name: "Save it in Hevy" }).click();
+    await page.getByRole("button", { name: "Save 1 routine" }).click();
+    await expect(page.getByRole("status")).toContainText("Saved.");
+    expect(writes).toEqual(["POST routines"]);
+    expect(routines.find((r) => r.id === "theirs")!.exercises).toHaveLength(1);
+  });
+
+  test("keeps one routine when the number of workouts changes, and names the one to delete", async ({ page }) => {
+    const { routines, writes } = await connect(page);
+    for (const n of ["2", "1"]) {
+      await page.getByLabel("Workouts a week").selectOption(n);
+      await page.getByRole("button", { name: "Save it in Hevy" }).click();
+      await page.getByRole("button", { name: /^Save \d routines?$/ }).click();
+      await expect(page.getByRole("status")).toContainText("Saved.");
+    }
+    expect(routines.map((r) => r.title)).toEqual(["Pull", "Pilot Light", "Pilot Light 2"]);
+    expect(writes).toEqual(["POST routines", "POST routines", "PUT routines/new-1"]);
+    await expect(page.getByRole("status")).toContainText("Pilot Light 2 is no longer part of it");
+  });
+
+  test("answers from the recent workouts while the older ones are still on their way", async ({ page }) => {
+    let held: Route | undefined;
+    await connect(page, {
+      pages: 40,
+      before: (r) => (r.request().url().includes("workouts?page=30") ? ((held = r), true) : false),
+    });
+    await expect(h1(page)).toHaveText(PILOT);
+    await expect(page.getByRole("button", { name: "Save it in Hevy" })).toBeVisible();
+    await expect(page.getByText(/^Still reading your older workouts, \d+%\.$/)).toBeVisible();
+    await expect.poll(() => !!held).toBe(true);
+    await held!.fulfill({ json: { page: 30, page_count: 40, workouts: [] } });
+    await expect(page.getByText("Still reading")).toHaveCount(0);
+  });
+
   test("explains Hevy's limit of four routines, and keeps count of what was saved", async ({ page }) => {
     await connect(page, { limit: 2 });
     await page.getByLabel("Workouts a week").selectOption("2");
@@ -424,7 +461,7 @@ test.describe("a connected account", () => {
     await connect(page, { workouts: [] });
     await expect(h1(page)).toHaveText("No workouts yet to turn down.");
     await page.getByRole("button", { name: "Open the example" }).click();
-    await expect(page.locator(".row")).toHaveCount(5);
+    await expect(page.locator(".row")).toHaveCount(6);
   });
 
   test("keeps what it has read when Hevy stops answering, and offers to try again", async ({ page }) => {
@@ -457,7 +494,8 @@ test.describe("a connected account", () => {
     const { asked } = await connect(page, { pages: 156 });
     await expect(page.locator(".hob")).toBeVisible({ timeout: 2000 });
     await expect(h1(page)).toHaveText(PILOT, { timeout: 15_000 });
-    expect(asked.filter((a) => a === "GET workouts")).toHaveLength(156);
+    expect(asked.filter((a) => a === "GET workouts").length, "the answer comes first").toBeLessThan(60);
+    await expect.poll(() => asked.filter((a) => a === "GET workouts").length, { timeout: 15_000 }).toBe(156);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("pilot-light.who"))).toBe("ana");
     asked.length = 0;
     await page.reload();

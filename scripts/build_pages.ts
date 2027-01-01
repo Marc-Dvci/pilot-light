@@ -1,5 +1,6 @@
 /** Writes the method and privacy pages from the rules in the code: node scripts/build_pages.ts */
 import { writeFileSync } from "node:fs";
+import { ALARM, LENGTH, LIGHT, USUAL } from "../src/core/evidence.ts";
 
 const page = (name: string, description: string, body: string) => `<!doctype html>
 <html lang="en">
@@ -32,8 +33,9 @@ writeFileSync(
 
       <h2>Which sets come first</h2>
       <ol>
-        <li><b>The fewest lifts that reach every muscle you train.</b> Quads, chest, back, calves and abs each need a lift of their own. Shoulders, arms, glutes, hamstrings and lower back also count when they help in a
-        bigger lift, because helping is worth about half a set in the ${study(41343037, "largest review of weekly sets")}. When two lifts would do, the one you do more often stays, and a big lift counts double. This is the pilot light.</li>
+        <li><b>A short list of lifts that reaches every muscle you train, with none to spare.</b> Quads, chest, back, calves and abs each need a lift of their own. Shoulders, arms, glutes, hamstrings and lower back are also
+        reached when they help in a bigger lift, which counts as half a set, as in the ${study(41343037, "largest review of weekly sets")}. A squat doesn't count for the hamstrings: in ${study(31230110, "ten weeks of squats")}, they didn't grow. When
+        two lifts would do, the one you do more often stays, and a big lift counts double. This is the pilot light.</li>
         <li><b>One more set for a lift that slipped.</b></li>
         <li><b>One set for each of your other lifts,</b> the ones you do most first.</li>
         <li><b>Second sets, then third ones,</b> up to your usual week.</li>
@@ -46,30 +48,31 @@ writeFileSync(
 
       <h2>How long it takes</h2>
       <p>Hevy knows when each of your workouts began and ended. Pilot Light divides the minutes by the number of sets plus three, for getting started and moving around, and takes the median of your last 20 workouts. I
-      fixed this rule on half of the lifters in a collection of logs that people have published, then tried it on the other half: 26 people and 4,212 workouts. The predicted length was within 15% of the real one
-      half of the time. For workouts with few sets for each exercise, like the ones written here, it was within 13%.</p>
+      fixed this rule on half of the lifters in a collection of logs that people have published, then tried it on the others. Over all ${LENGTH.workouts.toLocaleString("en")} workouts, the predicted length was within ${LENGTH.off}% of the real one half of
+      the time. For short ones of six to twelve sets, like those written here, it was within ${LENGTH.short.off}%, or ${LENGTH.short.minutes} minutes.</p>
 
       <h2>When a lift has slipped</h2>
-      <p>Each time you do the short workout, your best set is compared with the usual one. Two reps fewer at the same weight, about 5%, is a low day. One low day says nothing. Two in a row, and the lift gets one more set. I
-      tried the same alarm on 28 people who were training as usual, when it should stay silent: over six weeks it rang for 7% of their lifts.</p>
+      <p>Each time you do the short workout, your best set is compared with the usual one. Low means at least 5% under it, which is about two reps fewer at the same weight. One low day says nothing. Two in a row, and the lift
+      gets one more set, which it keeps until the short weeks are over. I tried the same alarm on ${ALARM.people} people who were training as usual, when it should stay silent, counting only the first hard set of each day, as in a short
+      workout. Over six weeks it rang for ${ALARM.rang}% of their lifts. A false alarm costs one set.</p>
 
       <h2>What the studies and the logs say</h2>
       <p>A ${study(33629972, "2021 review")} concludes that younger adults can keep their strength and muscle for up to 32 weeks with one session a week and one set per exercise, as long as the weight stays heavy. Older
       adults may need two sessions and two or three sets to keep their muscle, so past 60 it is worth setting the page to twice a week and turning the knob further up. Among ${study(21873897, "14 professional soccer players")}, one session a week
       kept the strength won before the season for 12 weeks, and one every second week didn't.</p>
-      <p>I found no study that followed experienced lifters on this little for months, so I looked at what happened to people who log. In the logs of 46 of them, a lift sometimes got half of its usual sets or fewer for four
-      weeks. Afterwards the middle one was back at exactly its former best. About 7 in 10 were within 5% of it. In ordinary weeks it was 8 in 10.</p>
+      <p>I found no study that followed experienced lifters on this little for months, so I looked at what happened to people who log. In the logs of ${LIGHT.people} of them, a lift sometimes got half of its usual sets or fewer for four
+      weeks. Here is how often its best set of the last two of them, or of the two weeks after, came within 5% of the best one before.</p>
       <div class="wide"><table>
         <thead><tr><th scope="col">Four weeks with</th><th scope="col">Lifts</th><th scope="col">Sets a week</th><th scope="col">Within 5% of the best before</th></tr></thead>
         <tbody>
-          <tr><th scope="row">The usual sets</th><td>1,521</td><td>4.5</td><td><b>81%</b></td></tr>
-          <tr><th scope="row">Half of them or fewer</th><td>459</td><td>2</td><td><b>71%</b></td></tr>
+          <tr><th scope="row">The usual sets</th><td>${USUAL.lifts.toLocaleString("en")}</td><td>4.5</td><td><b>${USUAL.held}%</b></td></tr>
+          <tr><th scope="row">Half of them or fewer</th><td>${LIGHT.lifts}</td><td>2</td><td><b>${LIGHT.held}%</b></td></tr>
         </tbody>
       </table></div>
       <p>Most lifts hold, and a few slip that would have held. That is why the page watches each one instead of giving everybody more sets to be safe. It also looks for such weeks in your own log, and shows you how each lift came out of them.</p>
 
       <h2>What gets saved in Hevy</h2>
-      <p>A routine named Pilot Light, or two or three with a number, with your usual rest times and a note on each exercise. Saving again updates the same routines. Your own routines are never changed, so the day you have time again,
+      <p>A routine named Pilot Light, or two or three with a number, with the rest times of your own routines and a note on each exercise. Saving again updates the same routines. Your own routines are never changed, so the day you have time again,
       they are where you left them.</p>`,
   ),
 );

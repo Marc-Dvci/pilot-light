@@ -1,5 +1,6 @@
-import type { HevyWorkout } from "../core/log";
+import { isOurs, type HevyWorkout } from "../core/log";
 import type { Template } from "../core/exercises";
+import { MARK } from "../core/save";
 
 export interface Account {
   connected: boolean;
@@ -88,8 +89,17 @@ async function pages<T extends Page>(
   await Promise.all(Array.from({ length: 6 }, worker));
 }
 
-export async function workouts(onPage: (list: HevyWorkout[], done: number, of: number) => void): Promise<void> {
-  await pages<Page & { workouts?: HevyWorkout[] }>("workouts", 10, (p, done, of) => onPage(p.workouts ?? [], done, of));
+/** The latest first. `recent` counts the pages in a row that are there from the first one on. */
+export async function workouts(
+  onPage: (list: HevyWorkout[], recent: number, done: number, of: number) => void,
+): Promise<void> {
+  const there = new Set<number>();
+  let recent = 0;
+  await pages<Page & { page?: number; workouts?: HevyWorkout[] }>("workouts", 10, (p, done, of) => {
+    there.add(p.page ?? done);
+    while (there.has(recent + 1)) recent++;
+    onPage(p.workouts ?? [], recent, done, of);
+  });
 }
 
 export interface Changes {
@@ -133,13 +143,20 @@ export const weightUnit = async (): Promise<"kg" | "lbs"> =>
 export interface SavedRoutine {
   id: string;
   title: string;
+  /** Written by this app, and not only named like it. */
+  ours: boolean;
   /** Seconds of rest, by exercise. */
   rests: Record<string, number>;
 }
 interface HevyRoutine {
   id: string;
   title: string;
-  exercises?: { exercise_template_id: string; rest_seconds?: number | null }[];
+  exercises?: {
+    exercise_template_id: string;
+    rest_seconds?: number | null;
+    pinned_notes?: { content: string }[];
+    notes?: string | null;
+  }[];
 }
 export async function routines(): Promise<SavedRoutine[]> {
   const all: SavedRoutine[] = [];
@@ -148,7 +165,13 @@ export async function routines(): Promise<SavedRoutine[]> {
       const rests = exercises.flatMap((e) =>
         e.rest_seconds ? [[e.exercise_template_id, e.rest_seconds] as const] : [],
       );
-      all.push({ id, title, rests: Object.fromEntries(rests) });
+      const notes = exercises.flatMap((e) => [e.notes ?? "", ...(e.pinned_notes ?? []).map((n) => n.content)]);
+      all.push({
+        id,
+        title,
+        ours: isOurs(title) && notes.some((n) => n.includes(MARK)),
+        rests: Object.fromEntries(rests),
+      });
     }
   });
   return all;

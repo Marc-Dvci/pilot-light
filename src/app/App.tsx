@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { LENGTH } from "../core/evidence";
 import { ring } from "../core/flames";
 import { lightWeeks } from "../core/light";
 import { DAY } from "../core/log";
-import { fill, goneOut, order, pilotMinutes, type Choice } from "../core/plan";
+import { fill, goneOut, order, pilotMinutes, type Choice, type Session } from "../core/plan";
 import { extraSets, IN_A_ROW, watch, type Watch } from "../core/watch";
 import { length, pace, usualWeek, START } from "../core/week";
 import { Hob } from "./Hob";
@@ -71,11 +72,11 @@ export function App() {
     () => fill(steps, sessions, perSet, stop.pilot || full ? pilot : Number(stop.at)).filter((s) => s.lifts.length > 0),
     [steps, sessions, perSet, pilot, stop, full],
   );
-  const total = usual.lifts.reduce((n, l) => n + Math.max(1, Math.round(l.weekly)), 0);
-  const kept = full ? total : week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
+  const sets = Math.round(usual.sets);
+  const kept = full ? sets : week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
 
   // The page opens on the usual week, then turns itself down.
-  const reads = log.progress;
+  const reads = log.enough ? undefined : log.progress;
   const ready = usual.lifts.length > 0 && reads === undefined;
   const opened = useOpened(ready);
   const flames = useMemo(() => ring(usual, steps, week, full || !opened), [usual, steps, week, full, opened]);
@@ -86,26 +87,26 @@ export function App() {
   const atPilot = stop.pilot;
   const back = usual.minutes - week.reduce((n, s) => n + s.minutes, 0);
   const until = noon(settings.until);
-  const slipped = new Set((watched?.lifts ?? []).filter((l) => l.state === "slipped").map((l) => l.lift.id));
+  const slipped = new Set((watched?.lifts ?? []).filter((l) => l.slips > 0).map((l) => l.lift.id));
 
   const whose = log.mine ? "Your" : "This lifter's";
   const [title, lead] = ((): [string, string] => {
     if (reads !== undefined) return [reading(reads), "One flame for every set of your usual week."];
     if (watched && atPilot)
       return [progress(watched, now), since(watched, time(minutes), time(usual.minutes), log.unit)];
-    const more = kept - setsOf(fill(steps, sessions, perSet, pilot));
+    const more = setsOf(week) - setsOf(fill(steps, sessions, perSet, pilot));
     const shown = {
       sessions,
       minutes: typeof stop.at === "number" ? stop.at : minutes,
       pilot,
       full,
-      out: goneOut(usual, week),
+      out: goneOut(usual, week, choices),
       more,
     };
     if (full)
       return [
         headline(shown, usual),
-        `That is ${total} hard sets. Turn the knob down for the weeks when that can't happen.`,
+        `That is ${sets} hard sets. Turn the knob down for the weeks when that can't happen.`,
       ];
     const theirs = `${whose} usual week is ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)}`;
     const what = atPilot
@@ -145,7 +146,7 @@ export function App() {
           </div>
         ) : (
           <section className="top" aria-label="The burner">
-            <Hob ring={flames} kept={opened ? kept : total} total={total} usual={full || !opened} />
+            <Hob ring={flames} kept={opened ? kept : sets} total={sets} usual={full || !opened} />
             <div className="controls">
               {notice && !log.mine && <p role="alert">{notice}</p>}
               {log.failed && <Failed retry={retry} />}
@@ -213,7 +214,7 @@ export function App() {
               <button className="link" onClick={() => showExample(!log.short)}>
                 {log.short
                   ? "Back to the day before the short weeks"
-                  : "See it three weeks later, when a lift has slipped"}
+                  : "See it after three short weeks, when a lift has slipped"}
               </button>
             </p>
           )}
@@ -221,7 +222,7 @@ export function App() {
             <section aria-labelledby="week-title">
               <h2 id="week-title">{sessions === 1 ? "The workout" : `The ${number(sessions)} workouts`}</h2>
               <p className="lead">
-                {explain(atPilot, sessions, pace(workouts, custom).from, perSet, log.mine)}
+                {explain(atPilot, week, pace(workouts, custom).from, perSet, log.mine)}
                 {until > now
                   ? ` ${capital(many(Math.max(1, Math.round(((until - now) / (7 * DAY)) * sessions)), "workout"))} to go until ${day(until)}. Then turn the knob back up: your usual routines are still in Hevy, as you left them.`
                   : " The short weeks are over: turn the knob back up. Your usual routines are in Hevy, as you left them."}
@@ -236,7 +237,7 @@ export function App() {
               />
             </section>
           )}
-          <Proof light={light} mine={log.mine} unit={log.unit} />
+          <Proof older={log.progress} light={light} mine={log.mine} unit={log.unit} />
         </main>
       )}
       <footer>
@@ -249,8 +250,7 @@ export function App() {
 }
 
 const reading = (share: number): string => `Reading your workouts, ${Math.round(share * 100)}%`;
-const setsOf = (week: ReturnType<typeof fill>): number =>
-  week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
+const setsOf = (week: Session[]): number => week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
 
 /** Every five minutes, with a click where the pilot light is, and the usual week at the end. */
 function stopsFor(shortest: number, longest: number, pilot: number): Stop[] {
@@ -304,15 +304,20 @@ function since({ lifts, workouts }: Watch, next: string, usual: string, unit: Un
   return `${why} The next workout takes ${next}${slipped ? " with the extra set" : ""}, where the usual week takes ${usual}.`;
 }
 
-function explain(atPilot: boolean, sessions: number, from: number, perSet: number, mine: boolean): string {
+/** Which sets, and how they become minutes. */
+function explain(atPilot: boolean, week: Session[], from: number, perSet: number, mine: boolean): string {
+  const what = atPilot
+    ? `A short list of lifts that reaches every muscle ${mine ? "you train" : "of the usual week"}, with none to spare, and the ones done most often.`
+    : "The most useful sets first, as many as fit.";
+  const hard = setsOf(week);
+  const lighter = week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.warmUps, 0), 0);
+  const sets = `${many(hard, "hard set")}${lighter > 0 ? ` and ${number(lighter)} lighter ${lighter === 1 ? "one" : "ones"}` : ""}`;
   const pace =
     from > 0
-      ? `${mine ? "Your" : "This lifter's"} last ${from} workouts took ${Number(perSet.toFixed(1))} minutes a set, rest included`
-      : "A set takes about 3 minutes, rest included";
-  const what = atPilot
-    ? `The fewest lifts that reach every muscle ${mine ? "you train" : "of the usual week"}, and the ones done most often.`
-    : "The most useful sets first, as many as fit.";
-  return `${what} ${pace}, and getting started takes as long as ${number(START)} sets${sessions > 1 ? " each time" : ""}.`;
+      ? `${mine ? "your" : "this lifter's"} pace of ${Number(perSet.toFixed(1))} minutes a set`
+      : "3 minutes a set";
+  const start = `plus the time of ${number(START)} to get going${week.length > 1 ? ", each time" : ""}`;
+  return `${what} The minutes are ${sets} at ${pace}, rest included, ${start}. Half of the time, such an estimate is within ${LENGTH.short.minutes} minutes.`;
 }
 
 function Failed({ retry }: { retry: () => void }) {

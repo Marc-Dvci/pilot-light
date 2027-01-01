@@ -30,9 +30,14 @@ export interface Exercise {
 
 const TABLE = table as unknown as Record<string, [string, string, string, string[], string]>;
 
+/** Hevy lists the hamstrings as helpers of every squat and leg press. Ten weeks of squats left them as they were (Kubo and others, 2019), so there they don't count. */
+const UNMOVED: Record<Muscle, Muscle> = { quadriceps: "hamstrings" };
+
 function read(t: Template): Exercise {
   const [main] = muscle(t.primary_muscle_group);
-  const helps = [...new Set((t.secondary_muscle_groups ?? []).flatMap(muscle))].filter((m) => m !== main);
+  const helps = [...new Set((t.secondary_muscle_groups ?? []).flatMap(muscle))].filter(
+    (m) => m !== main && m !== UNMOVED[main ?? ""],
+  );
   const type = t.type ?? "weight_reps";
   return {
     id: t.id,

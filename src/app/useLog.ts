@@ -20,6 +20,8 @@ export interface Log {
   unit: Unit;
   /** Share of the history read so far, while it is being read. */
   progress?: number;
+  /** The recent workouts, the exercises and the unit are there: the page can answer while the older ones come in. */
+  enough?: boolean;
   failed?: boolean;
 }
 
@@ -35,6 +37,8 @@ interface Saved {
 const STALE = 20_000;
 /** Time between two drawings of a history that is still being read. */
 const REDRAW = 700;
+/** Pages of ten workouts that settle the usual week and the pace. */
+const RECENT = 10;
 
 const example = (signIn: boolean, short = false): Log => ({
   mine: false,
@@ -82,19 +86,30 @@ export function useLog() {
     const read = new Map<string, Workout>();
     try {
       const about = Promise.all([hevy.customExercises(), hevy.weightUnit()]);
-      about.catch(() => undefined); // Reported below, once the workouts are in.
+      let told = false;
+      about.then(
+        ([mine, weights]) => {
+          told = true;
+          setLog((l) => (l.username === username ? { ...l, custom: mine, unit: weights } : l));
+        },
+        () => undefined, // Reported below, once the workouts are in.
+      );
       let next: Saved;
       if (usable) next = await caughtUp(usable);
       else {
         const synced = Date.now();
         let drawn = 0;
-        await hevy.workouts((list, done, of) => {
+        let shown = false;
+        await hevy.workouts((list, recent, done, of) => {
           for (const w of list) read.set(w.id, toWorkout(w));
-          const draw = Date.now() - drawn > REDRAW;
+          const enough = told && recent >= RECENT;
+          const draw = Date.now() - drawn > REDRAW || (enough && !shown);
+          shown ||= enough;
           if (draw) drawn = Date.now();
           setLog((l) => ({
             ...l,
             progress: done / Math.max(1, of),
+            enough,
             ...(draw ? { workouts: latestFirst(read) } : {}),
           }));
         });
