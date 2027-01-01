@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { NAME } from "../core/log";
+import type { Session } from "../core/plan";
+import { routineTitle, toBody } from "../core/save";
+import * as hevy from "../hevy/client";
+import { noon, type Settings } from "./settings";
+import { about, list, many, noteFor, step, time, type Unit } from "./words";
+
+type State = { at: "idle" | "preview" | "saving" | "done" } | { at: "failed"; saved: number; full: boolean };
+
+interface Props {
+  sessions: Session[];
+  settings: Settings;
+  unit: Unit;
+  connected: boolean;
+  /** Short workouts have been done, so the routine is there already. */
+  again: boolean;
+  slipped: Set<string>;
+}
+
+/** The short week as routines: shown first, then saved in Hevy. */
+export function Save({ sessions, settings, unit, connected, again, slipped }: Props) {
+  const [state, setState] = useState<State>({ at: "idle" });
+  const titles = sessions.map((_, i) => routineTitle(i, sessions.length));
+  const note = about(noon(settings.until));
+
+  const save = async () => {
+    setState({ at: "saving" });
+    let saved = 0;
+    try {
+      const routines = await hevy.routines();
+      for (const [i, s] of sessions.entries()) {
+        const title = titles[i] ?? NAME;
+        const old = routines.find((r) => r.title === title);
+        const rest = (id: string) =>
+          routines.find((r) => !r.title.startsWith(NAME) && r.rests[id])?.rests[id] ?? old?.rests[id] ?? null;
+        const body = toBody(
+          s,
+          title,
+          note,
+          (l) => noteFor(l, unit, slipped.has(l.lift.id)),
+          step(unit),
+          (l) => rest(l.lift.id),
+        );
+        if (old) await hevy.changeRoutine(old.id, body);
+        else await hevy.addRoutine({ ...body, folder_id: null });
+        saved++;
+      }
+      setState({ at: "done" });
+    } catch (e) {
+      setState({ at: "failed", saved, full: e instanceof hevy.HevyError && e.code === "routine-limit-exceeded" });
+    }
+  };
+
+  if (state.at === "idle")
+    return connected ? (
+      <button className="main" onClick={() => setState({ at: "preview" })}>
+        {again ? "Update it in Hevy" : "Save it in Hevy"}
+      </button>
+    ) : (
+      <a className="main" href="/auth/login">
+        Connect Hevy to see yours
+      </a>
+    );
+  if (state.at === "done")
+    return (
+      <p role="status" className="said">
+        Saved. {list(titles)} {titles.length === 1 ? "is" : "are"} in your Hevy routines. Start{" "}
+        {titles.length === 1 ? "it" : "one"} at the gym, then come back here to see what held.
+      </p>
+    );
+  if (state.at === "failed")
+    return (
+      <p role="alert" className="said">
+        {state.full
+          ? `Hevy's free plan holds four routines, and yours are used up. ${state.saved === 0 ? "Nothing was saved." : `${many(state.saved, "routine")} ${state.saved === 1 ? "was" : "were"} saved.`} Delete one in Hevy and try again.`
+          : `Hevy stopped before the end. ${state.saved === 0 ? "Nothing was saved" : `${many(state.saved, "routine")} ${state.saved === 1 ? "was" : "were"} saved`}, and your own are as they were.`}{" "}
+        <button className="link" onClick={() => setState({ at: "preview" })}>
+          Back
+        </button>
+      </p>
+    );
+  return (
+    <div className="preview" role="group" aria-label="What goes to Hevy">
+      <p>
+        {again ? "Hevy updates" : "Hevy gets"}{" "}
+        {list(sessions.map((x, i) => `${titles[i] ?? NAME}: ${many(x.lifts.length, "exercise")}, ${time(x.minutes)}`))}.
+        Your own routines stay as they are.
+      </p>
+      <details>
+        <summary>Read the notes that go with it</summary>
+        <ul>
+          <li>
+            <b>On the routine</b> {note}
+          </li>
+          {sessions.flatMap((x) =>
+            x.lifts.map((l) => (
+              <li key={l.lift.id}>
+                <b>{l.lift.title}</b> {noteFor(l, unit, slipped.has(l.lift.id))}
+              </li>
+            )),
+          )}
+        </ul>
+      </details>
+      <div className="actions">
+        <button className="main" disabled={state.at === "saving"} onClick={() => void save()}>
+          {state.at === "saving" ? "Saving…" : again ? "Update" : `Save ${many(sessions.length, "routine")}`}
+        </button>
+        <button className="soft" onClick={() => setState({ at: "idle" })}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
