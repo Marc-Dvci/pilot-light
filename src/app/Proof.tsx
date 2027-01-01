@@ -3,6 +3,8 @@ import type { LightWeeks } from "../core/light";
 import { day, dose, many, type Unit } from "./words";
 
 const SHOWN = 4;
+/** With fewer lifts that held, the lifter's own log says something else than the title would. */
+const MOST = 0.7;
 const sets = (n: number) => `${Number(n.toFixed(1))}`;
 
 interface Props {
@@ -16,9 +18,12 @@ interface Props {
 /** What happened the last time, in this very log, and what the studies found. */
 export function Proof({ light, mine, unit, older }: Props) {
   const held = light.filter((l) => l.held).length;
+  const enough = older !== undefined || held >= MOST * light.length;
+  // The ones that fell come first when they are the news.
+  const shown = enough ? light : [...light].sort((a, b) => Number(a.held) - Number(b.held));
   return (
     <section className="proof" aria-labelledby="proof-title">
-      <h2 id="proof-title">Why so little can be enough</h2>
+      <h2 id="proof-title">{enough ? "Why so little can be enough" : "What less training did before"}</h2>
       <div className="columns">
         <div>
           <h3>In {mine ? "your" : "this"} log</h3>
@@ -35,11 +40,17 @@ export function Proof({ light, mine, unit, older }: Props) {
                     ? held === 1
                       ? "It held."
                       : `All ${held} held.`
-                    : `${held} of the ${light.length} held.`}
+                    : held === 0
+                      ? light.length === 1
+                        ? "It didn't hold."
+                        : `None of the ${light.length} held.`
+                      : `${held} of the ${light.length} held.`}
                 </b>
+                {!enough &&
+                  ` So ${mine ? "for you" : "here"} the smallest week is a floor, and a little more time is well spent.`}
               </p>
               <ul className="light">
-                {light.slice(0, SHOWN).map((l) => (
+                {shown.slice(0, SHOWN).map((l) => (
                   <li key={`${l.exercise.id} ${l.from}`}>
                     <b>{l.exercise.title}</b>
                     <span>
@@ -58,6 +69,7 @@ export function Proof({ light, mine, unit, older }: Props) {
               No lift of yours has had four light weeks yet. In the logs that {LIGHT.people} other people have put on
               GitHub, lifts that got half of their usual sets or fewer for four weeks stayed within 5% of their best{" "}
               {Math.round(LIGHT.held / 10)} times in 10. With usual training it was {Math.round(USUAL.held / 10)} in 10.
+              They still had about two sets a week, and this week has fewer, so Pilot Light checks each lift.
             </p>
           )}
         </div>

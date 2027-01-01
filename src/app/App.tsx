@@ -206,6 +206,12 @@ export function App() {
             />
             <div className="controls">
               {notice && !log.mine && <p role="alert">{notice}</p>}
+              {log.slow && (
+                <p role="status">
+                  Hevy lets a site read only so much at a time. The rest of your history follows by itself, within about
+                  five minutes.
+                </p>
+              )}
               {log.failed && <Failed retry={retry} />}
               <h1 aria-live="polite">{title}</h1>
               <p className="lead">{lead}</p>
@@ -305,13 +311,17 @@ export function App() {
                     : `The ${number(sessions)} workouts`}
               </h2>
               <p className="lead">
-                {explain(atPilot, week, pace(workouts, custom).from, perSet, log.mine, finish)}
+                {explain(atPilot, week, log.mine, finish)}
                 {finish
                   ? ""
                   : until > now
-                    ? ` ${capital(many(Math.max(1, Math.round(((until - now) / (7 * DAY)) * sessions)), "workout"))} to go until ${day(until)}. Then turn the knob back up: your usual routines are still in Hevy, as you left them.`
-                    : " The short weeks are over: turn the knob back up. Your usual routines are in Hevy, as you left them."}
+                    ? ` ${capital(many(Math.max(1, Math.round(((until - now) / (7 * DAY)) * sessions)), "workout"))} to go until ${day(until)}. Then turn the knob back up: your usual training is still in Hevy, as you left it.`
+                    : " The short weeks are over: turn the knob back up. Your usual training is in Hevy, as you left it."}
               </p>
+              <details className="count">
+                <summary>How the {many(Math.round(spent), "minute")} are counted</summary>
+                <p>{counted(week, pace(workouts, custom).from, perSet, log.mine)}</p>
+              </details>
               <Week
                 sessions={week}
                 resting={resting}
@@ -390,29 +400,29 @@ function since({ lifts, workouts }: Watch, next: string, usual: string, unit: Un
   return `${why} This week takes ${next}${slipped ? " with the extra set" : ""}, instead of ${usual}.`;
 }
 
-/** Which sets, and how they become minutes. */
-function explain(
-  atPilot: boolean,
-  week: Session[],
-  from: number,
-  perSet: number,
-  mine: boolean,
-  finish: boolean,
-): string {
-  const what = finish
+/** Which sets these are. */
+function explain(atPilot: boolean, week: Session[], mine: boolean, finish: boolean): string {
+  return finish
     ? "The lifts that reach what the last seven days left out, the most useful sets first."
     : atPilot
       ? `A short list of lifts that reaches every muscle ${mine ? "you train" : "of the usual week"}, with none to spare, and the ones done most often.${alongside(week, mine)}`
       : "The most useful sets first, as many as fit.";
+}
+
+/** How the sets become minutes, as a sum. */
+function counted(week: Session[], from: number, perSet: number, mine: boolean): string {
   const hard = setsOf(week);
   const lighter = week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.warmUps, 0), 0);
-  const sets = `${many(hard, "hard set")}${lighter > 0 ? ` and ${number(lighter)} lighter ${lighter === 1 ? "one" : "ones"}` : ""}`;
-  const pace =
-    from > 0
-      ? `${mine ? "your" : "this lifter's"} pace of ${Number(perSet.toFixed(1))} minutes a set`
-      : "3 minutes a set";
-  const start = `plus the time of ${number(START)} to get going${week.length > 1 ? ", each time" : ""}`;
-  return `${what} The minutes are ${sets} at ${pace}, rest included, ${start}. Half of the time, such an estimate is within ${LENGTH.short.minutes} minutes.`;
+  const start = START * week.length;
+  const sum = [
+    many(hard, "hard set"),
+    ...(lighter > 0 ? [many(lighter, "lighter set")] : []),
+    `the time of ${number(START)} more to get started${week.length > 1 ? " in each workout" : ""}`,
+  ];
+  const each = `${Number(perSet.toFixed(1))} minutes`;
+  const whose =
+    from > 0 ? `${each} is ${mine ? "your" : "this lifter's"} own pace` : `${each} is the usual pace in published logs`;
+  return `${capital(list(sum))} make ${hard + lighter + start} times ${each}. ${capital(whose)}, rest included. Half of the time, a workout ends within ${LENGTH.short.minutes} minutes of such an estimate.`;
 }
 
 /** The muscles that only work along in another one's lift. */

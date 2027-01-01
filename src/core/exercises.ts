@@ -57,8 +57,9 @@ function read(raw: Template): Exercise {
     cardio:
       t.primary_muscle_group === "cardio" ||
       ["distance_duration", "floors_duration", "steps_duration"].includes(type) ||
-      // Yoga, a general warm-up: nothing to keep heavy.
-      (t.primary_muscle_group === "full_body" && type === "duration"),
+      // Yoga, a general warm-up, stretches: nothing to keep heavy.
+      (t.primary_muscle_group === "full_body" && type === "duration") ||
+      /stretch|foam roll|mobility|warm[- ]?up\b/i.test(t.title),
   };
 }
 
@@ -70,6 +71,14 @@ export function exercise(id: string, title: string, custom: Record<string, Templ
   return read({ id, title: name, type, primary_muscle_group, secondary_muscle_groups, equipment });
 }
 
+/** Cleans, snatches and jerks with a bar: fast lifts, done fresh and after several lighter sets. */
+export const isOlympic = (e: Exercise): boolean =>
+  e.type === "weight_reps" &&
+  !["dumbbell", "kettlebell", "machine"].includes(e.equipment) &&
+  /\b(clean|snatch|jerk)\b/i.test(e.title);
+/** Jumps train the legs to be fast. They don't stand in for a hard set. */
+export const isJump = (e: Exercise): boolean => e.type !== "weight_reps" && /\bjump(s|ing)?\b/i.test(e.title);
+
 /** Lifts that work several joints at a weight that needs a few lighter sets first. */
 export const needsWarmUp = (e: Exercise): boolean =>
-  e.type === "weight_reps" && e.helps.length > 0 && e.equipment !== "resistance_band";
+  isOlympic(e) || (e.type === "weight_reps" && e.helps.length > 0 && e.equipment !== "resistance_band");

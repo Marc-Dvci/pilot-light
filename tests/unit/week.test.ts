@@ -7,6 +7,18 @@ import { id, lift, NAMES, NOW, set, weeks, workout } from "./make";
 const about = (title: string) => exercise(id(title), title);
 const BENCH = about(NAMES.BENCH);
 
+describe("what counts as training", () => {
+  it("leaves stretches, foam rolling and warm-ups out, whoever named them", () => {
+    for (const title of ["Foam Rolling Back", "Hip flexor stretch", "Shoulder mobility", "Warm-up"])
+      expect(
+        exercise("own", title, { own: { id: "own", title, primary_muscle_group: "quadriceps" } }).cardio,
+        title,
+      ).toBe(true);
+    expect(exercise(id("Stretching"), "Stretching").cardio).toBe(true);
+    expect(BENCH.cardio).toBe(false);
+  });
+});
+
 describe("the strength of a set", () => {
   it("is Epley's one-rep max for a weight and reps", () => expect(strength(set(90, 10), BENCH)).toBeCloseTo(120));
   it("drops by about 5% for two reps fewer, whatever the load", () => {

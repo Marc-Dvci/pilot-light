@@ -1,5 +1,5 @@
 import { WARM } from "./evidence";
-import { exercise, needsWarmUp, type Exercise, type Muscle, type Template } from "./exercises";
+import { exercise, isJump, isOlympic, needsWarmUp, type Exercise, type Muscle, type Template } from "./exercises";
 import { DAY, working, type Workout, type WorkSet } from "./log";
 import { length, type Usual, type UsualLift } from "./week";
 
@@ -60,7 +60,8 @@ const TRAINED = 1;
 
 const gives = ({ exercise: { main, helps } }: Pick<UsualLift, "exercise">): [Muscle, number][] => [
   ...(main ? [[main, 1] as [Muscle, number]] : []),
-  ...helps.map((m): [Muscle, number] => [m, HELP]),
+  // Two leg curls are no calf raise: for the others, helping counts for nothing.
+  ...helps.filter((m) => HELPED.has(m)).map((m): [Muscle, number] => [m, HELP]),
 ];
 /** How much a lift counts when two would do: the sets it usually gets, twice over for a big one that works two more muscles. */
 const favour = ({ weekly, exercise }: UsualLift): number => weekly * (exercise.helps.length >= 2 ? 2 : 1);
@@ -87,8 +88,10 @@ const reachesAll = (lifts: UsualLift[], wanted: Map<Muscle, number>, done: Done[
   return [...wanted.keys()].every((m) => (got.get(m) ?? 0) >= enough(m));
 };
 
-/** The fewest lifts that reach every muscle of the usual week, and among those the ones done most. */
-function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, number>, done: Done[]): UsualLift[] {
+/** The fewest lifts that reach every muscle of the usual week, and among those the ones done most. A jump is taken only when nothing else is made for its muscle. */
+function smallest(all: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, number>, done: Done[]): UsualLift[] {
+  const made = new Set(all.filter((l) => !isJump(l.exercise)).map((l) => l.exercise.main));
+  const pool = all.filter((l) => !isJump(l.exercise) || !made.has(l.exercise.main));
   const chosen = [...asked];
   for (;;) {
     const got = reach(chosen, done);
@@ -210,9 +213,10 @@ export function fill(steps: Step[], sessions: number, perSet: number, minutes: n
   return week;
 }
 
-/** The big lifts come first in the gym, while the lifter is fresh: the squat before the deadlift, and the row after both, because it leans on a tired back. */
+/** The big lifts come first in the gym, while the lifter is fresh: the fast ones before all others, the squat before the deadlift, and the row after both, because it leans on a tired back. */
 const FIRST: Muscle[] = ["quadriceps", "chest", "hamstrings", "glutes", "back", "shoulders"];
 function turn({ exercise }: UsualLift): number {
+  if (isOlympic(exercise)) return -1;
   const at = FIRST.indexOf(exercise.main ?? "");
   return (needsWarmUp(exercise) ? 0 : 100) + (at < 0 ? FIRST.length : at);
 }
@@ -241,6 +245,8 @@ const LOADED = 60;
 function warmUpsFor({ exercise, best }: UsualLift, { lifts }: Session): number {
   const kg = (best.kg ?? 0) * (exercise.equipment === "dumbbell" ? 2 : 1);
   if (!needsWarmUp(exercise) || (best.kg ?? 0) < 20) return 0;
+  // No lift before it warms up the speed of a clean.
+  if (isOlympic(exercise)) return kg >= LOADED ? 3 : 2;
   const warm = lifts.some(
     (l) => l.lift.exercise.main === exercise.main || l.lift.exercise.helps.includes(exercise.main ?? ""),
   );
@@ -266,8 +272,10 @@ export function setsFor({ lift, warmUps, sets }: PlannedLift, step: number): Wor
   const best = { kg, reps, ...(meters ? { meters } : {}), ...(seconds ? { seconds } : {}) };
   const share = warmUps === 3 ? [0.4, 0.6, 0.8] : warmUps === 2 ? [0.5, 0.75] : [0.65];
   const round = (kg: number) => Math.max(step, Math.round(kg / step) * step);
-  const lighter = share
-    .slice(0, warmUps)
-    .map((s): WorkSet => ({ type: "warmup", kg: round((best.kg ?? 0) * s), reps: s > 0.75 ? 3 : 5 }));
+  const lighter = share.slice(0, warmUps).map((s): WorkSet => ({
+    type: "warmup",
+    kg: round((best.kg ?? 0) * s),
+    reps: s > 0.75 || isOlympic(lift.exercise) ? 3 : 5,
+  }));
   return [...lighter, ...Array.from({ length: sets }, (): WorkSet => ({ ...best, type: "normal" }))];
 }

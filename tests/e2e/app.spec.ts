@@ -555,6 +555,36 @@ test.describe("a connected account", () => {
       expect(failed).toBe(2);
     });
 
+  test("waits for Hevy's limit on requests, and says so", async ({ page }) => {
+    let refused = 0;
+    await connect(page, {
+      pages: 3,
+      before: (r) =>
+        r.request().url().includes("workouts?page=2") && refused++ < 2
+          ? (void r.fulfill({ status: 429, json: {} }), true)
+          : false,
+    });
+    await expect(page.getByRole("status")).toContainText("The rest of your history follows by itself");
+    await expect(page.getByRole("status")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(h1(page)).toHaveText(PILOT);
+  });
+
+  test("explains the minutes as a sum, for those who open it", async ({ page }) => {
+    await connect(page);
+    const count = page.locator(".count");
+    await expect(count.locator("p")).toBeHidden();
+    await count.getByText(/^How the \d+ minutes are counted$/).click();
+    await expect(count.locator("p")).toHaveText(
+      /^\d+ hard sets?, \d+ lighter sets? and the time of three more to get started make \d+ times [\d.]+ minutes\. /,
+    );
+    const text = (await count.locator("p").textContent())!;
+    const [hard, lighter, times, each] = [...text.matchAll(/\d+(\.\d+)?/g)].map((m) => Number(m[0]));
+    expect(hard! + lighter! + 3).toBe(times);
+    const minutes = Number(/\d+/.exec((await count.locator("summary").textContent())!)![0]);
+    expect(Math.abs(times! * each! - minutes)).toBeLessThan(2);
+  });
+
   test("reads ten years of training with the burner already lit, and keeps it for the next visit", async ({ page }) => {
     const { asked } = await connect(page, { pages: 156 });
     await expect(page.locator(".hob")).toBeVisible({ timeout: 2000 });

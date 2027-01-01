@@ -38,14 +38,14 @@ Open [pilot-light-hevy.pages.dev](https://pilot-light-hevy.pages.dev) and turn t
 1. The server signs you in with Hevy and passes your requests on. It stores nothing: the sign-in lives in an encrypted cookie in your browser, and so do your workouts.
 2. Every set of your last four ordinary weeks goes into one list, the most useful first ([`src/core/plan.ts`](src/core/plan.ts)). A short list of lifts that reaches every muscle, with none to spare, opens it. Then come the lifts that slipped, one set
    for each other lift, and second sets. The minutes decide how far down the list you go, so more time never takes a set away.
-3. The weight is the one you already lift: the middle one of your best sets in those weeks ([`src/core/week.ts`](src/core/week.ts)). Every big lift gets lighter sets first, up to three for a heavy one, and the squat comes before the deadlift.
+3. The weight is the one you already lift: the middle one of your best sets in those weeks ([`src/core/week.ts`](src/core/week.ts)). Every big lift gets lighter sets first, up to three for a heavy one. Olympic lifts open the workout, and the squat comes before the deadlift.
 4. The length is your own pace, in minutes for each set, times the sets plus three for getting started. Over 10,165 published workouts, the predicted length was within 15% of the real one half of the time. For short workouts of six to twelve sets it was
    within 20%, or 9 minutes.
 5. After each short workout, a best set at least 5% below the usual one is a low day. Two in a row are a slip ([`src/core/watch.ts`](src/core/watch.ts)), and the lift keeps its extra set until the short weeks are over. On people who trained as usual, the
    same alarm rang for 12% of lifts in six weeks.
 6. The page also looks for the light weeks that your log already holds, and shows how each lift came out of them ([`src/core/light.ts`](src/core/light.ts)).
 
-The [method page](https://pilot-light-hevy.pages.dev/method) has the studies behind it, and what happened to 459 lifts that got half of their sets or fewer for four weeks in 46 people's logs. Every figure is counted again from [`data/published.json`](data/published.json) when the page is built, and a test checks it.
+The [method page](https://pilot-light-hevy.pages.dev/method) has the studies behind it, and what happened to 459 lifts that went down to about two sets a week for four weeks, in 46 people's logs. Every figure is counted again from [`data/published.json`](data/published.json) when the page is built, and a test checks it.
 
 The burner is a Blender render. One flame stands for each weekly set, and a small WebGL program draws them on top from the same camera ([`src/app/burner/gl.ts`](src/app/burner/gl.ts)).
 
@@ -78,9 +78,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 122 | The usual week, the rest of a week, the lighter sets, the pace, the order of the sets, the watch, the light weeks, the routine for Hevy, the words. For any log, more minutes never take a set away, and the pilot light reaches every muscle with no useless lift |
+| Unit | 127 | The usual week, the rest of a week, the lighter sets, the pace, the order of the sets, the watch, the light weeks, the routine for Hevy, the words. For any log, more minutes never take a set away, and the pilot light reaches every muscle with no useless lift |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 38 | The built page at five sizes, a knob that never moves under the finger, saving and saving again, a lift that slips, a routine that only shares the name, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 40 | The built page at five sizes, a knob that never moves under the finger, saving and saving again, a lift that slips, a routine that only shares the name, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 

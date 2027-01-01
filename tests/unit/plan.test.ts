@@ -73,6 +73,32 @@ describe("the order of the sets", () => {
       "Squat (Barbell)",
     ]);
   });
+  it("gives the calves a lift of their own, whatever helps them along", () => {
+    const log = [1, 8, 15, 22].map((ago) =>
+      workout(ago, "Legs", [
+        lift("Squat (Barbell)", 4, 100, 6),
+        lift("Seated Leg Curl (Machine)", 6, 50, 10),
+        lift("Seated Calf Raise", 3, 60, 12),
+      ]),
+    );
+    const first = order(usualWeek(log, NOW)).filter((s) => s.why === "muscle");
+    expect(first.map((s) => s.lift.title)).toContain("Seated Calf Raise");
+  });
+  it("never takes a jump for the hard set of the legs, unless the legs have nothing else", () => {
+    const week = (...lifts: ReturnType<typeof lift>[]) =>
+      order(
+        usualWeek(
+          [1, 8, 15, 22].map((ago) => workout(ago, "Legs", lifts)),
+          NOW,
+        ),
+      )
+        .filter((s) => s.why === "muscle")
+        .map((s) => s.lift.title);
+    expect(week(lift("Box Jump", 8, null, 10), lift("Leg Press (Machine)", 2, 120, 10))).toEqual([
+      "Leg Press (Machine)",
+    ]);
+    expect(week(lift("Box Jump", 8, null, 10))).toEqual(["Box Jump"]);
+  });
   it("leaves out a muscle that gets less than one set a week", () => {
     const rare = [...weeks(8), workout(2, "Calves", [lift("Seated Calf Raise", 3)])];
     const u = usualWeek(rare, NOW);
@@ -149,6 +175,27 @@ describe("a week of heavy lifts", () => {
   });
 });
 
+describe("a week with Olympic lifts", () => {
+  const log = [1, 8, 15, 22].map((ago) =>
+    workout(ago, "Clean day", [
+      lift("Squat (Barbell)", 4, 120, 5),
+      lift("Bench Press (Barbell)", 4, 90, 6),
+      lift("Power Clean", 5, 80, 3),
+    ]),
+  );
+  const steps = order(usualWeek(log, NOW));
+  const [s] = fill(steps, 1, 4, pilotMinutes(steps, 1, 4));
+  it("cleans before anything else, after three lighter sets of three", () => {
+    expect(s!.lifts.map((l) => l.lift.title)).toEqual(["Power Clean", "Squat (Barbell)", "Bench Press (Barbell)"]);
+    expect(setsFor(s!.lifts[0]!, 2.5).map((x) => [x.type, x.kg, x.reps])).toEqual([
+      ["warmup", 32.5, 3],
+      ["warmup", 47.5, 3],
+      ["warmup", 65, 3],
+      ["normal", 80, 3],
+    ]);
+  });
+});
+
 describe("the rest of a week", () => {
   const plans = (...done: ReturnType<typeof workout>[]) => {
     const log = [...done, ...weeks(4, 9)];
@@ -166,6 +213,13 @@ describe("the rest of a week", () => {
     expect(needed.sort()).toEqual([NAMES.CRUNCH, NAMES.SQUAT].sort());
     expect(goneOut(all, [], {}, held).sort()).toEqual(["abdominals", "quadriceps"]);
     expect(goneOut(all, fill(steps, 1, 4, pilotMinutes(steps, 1, 4)), {}, held)).toEqual([]);
+  });
+  it("gives missing calves a calf raise, and no leg curl", () => {
+    const legs = [lift("Squat (Barbell)", 4, 100, 6), lift("Seated Leg Curl (Machine)", 6, 50, 10)];
+    const usual = [9, 16, 23, 30].map((ago) => workout(ago, "Legs", [...legs, lift("Seated Calf Raise", 3, 60, 12)]));
+    const held = lately([workout(2, "Legs", [legs[0]!, lift("Seated Leg Curl (Machine)", 1, 50, 10)]), ...usual], NOW);
+    const steps = order(usualWeek(usual, NOW), { done: held });
+    expect(steps.filter((x) => x.why === "muscle").map((x) => x.lift.title)).toEqual(["Seated Calf Raise"]);
   });
   it("is done when every muscle has had its sets, and more time adds what the usual week still has", () => {
     const { steps, all } = plans(
