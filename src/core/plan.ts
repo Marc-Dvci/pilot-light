@@ -1,5 +1,6 @@
-import { needsWarmUp, type Muscle } from "./exercises";
-import type { WorkSet } from "./log";
+import { WARM } from "./evidence";
+import { exercise, needsWarmUp, type Exercise, type Muscle, type Template } from "./exercises";
+import { DAY, working, type Workout, type WorkSet } from "./log";
 import { length, type Usual, type UsualLift } from "./week";
 
 /**
@@ -21,6 +22,25 @@ export interface Wishes {
   choices?: Record<string, Choice>;
   /** Sets added to lifts that slipped. */
   extra?: Record<string, number>;
+  /** Sets that this week already holds, to plan only what is left of it. */
+  done?: Done[];
+}
+/** An exercise of the last seven days, and its hard sets. */
+export interface Done {
+  exercise: Exercise;
+  sets: number;
+}
+/** What the last seven days hold: a muscle needs a set in each of them, whatever the day the week begins. */
+export function lately(all: Workout[], now: number, custom: Record<string, Template> = {}): Done[] {
+  const sets = new Map<string, Done>();
+  for (const w of all)
+    if (w.start > now - 7 * DAY && w.start <= now)
+      for (const l of w.lifts) {
+        const about = exercise(l.id, l.title, custom);
+        const n = working(l.sets).length;
+        if (!about.cardio && n > 0) sets.set(l.id, { exercise: about, sets: (sets.get(l.id)?.sets ?? 0) + n });
+      }
+  return [...sets.values()];
 }
 
 /** These work hard in the bigger lifts, and helping there counts as half a set, as in the studies of weekly sets. That is enough to keep the pilot lit. The other muscles need a lift of their own. */
@@ -38,7 +58,7 @@ const HELP = 0.5;
 /** A muscle with less than one set a week isn't part of the usual week. */
 const TRAINED = 1;
 
-const gives = ({ exercise: { main, helps } }: UsualLift): [Muscle, number][] => [
+const gives = ({ exercise: { main, helps } }: Pick<UsualLift, "exercise">): [Muscle, number][] => [
   ...(main ? [[main, 1] as [Muscle, number]] : []),
   ...helps.map((m): [Muscle, number] => [m, HELP]),
 ];
@@ -55,22 +75,23 @@ export function trained(pool: UsualLift[]): Map<Muscle, number> {
   return sets;
 }
 
-/** What a list of lifts reaches, one set each. */
-function reach(lifts: UsualLift[]): Map<Muscle, number> {
+/** What a list of lifts reaches, one set each, after the sets that are done. */
+function reach(lifts: UsualLift[], done: Done[] = []): Map<Muscle, number> {
   const got = new Map<Muscle, number>();
+  for (const d of done) for (const [m, n] of gives(d)) got.set(m, (got.get(m) ?? 0) + n * d.sets);
   for (const l of lifts) for (const [m, n] of gives(l)) got.set(m, (got.get(m) ?? 0) + n);
   return got;
 }
-const reachesAll = (lifts: UsualLift[], wanted: Map<Muscle, number>): boolean => {
-  const got = reach(lifts);
+const reachesAll = (lifts: UsualLift[], wanted: Map<Muscle, number>, done: Done[]): boolean => {
+  const got = reach(lifts, done);
   return [...wanted.keys()].every((m) => (got.get(m) ?? 0) >= enough(m));
 };
 
 /** The fewest lifts that reach every muscle of the usual week, and among those the ones done most. */
-function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, number>): UsualLift[] {
+function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, number>, done: Done[]): UsualLift[] {
   const chosen = [...asked];
   for (;;) {
-    const got = reach(chosen);
+    const got = reach(chosen, done);
     const score = (l: UsualLift): number =>
       gives(l).reduce((sum, [m, n]) => {
         const missing = wanted.has(m) ? Math.max(0, enough(m) - (got.get(m) ?? 0)) : 0;
@@ -93,6 +114,7 @@ function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, num
         reachesAll(
           chosen.filter((c) => c !== l),
           wanted,
+          done,
         )
       ) {
         chosen.splice(chosen.indexOf(l), 1);
@@ -101,7 +123,7 @@ function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, num
     for (const l of free()) {
       const i = chosen.indexOf(l);
       const better = pool.find(
-        (c) => favour(c) > favour(l) && !chosen.includes(c) && reachesAll(chosen.with(i, c), wanted),
+        (c) => favour(c) > favour(l) && !chosen.includes(c) && reachesAll(chosen.with(i, c), wanted, done),
       );
       if (better) {
         chosen[i] = better;
@@ -113,13 +135,13 @@ function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, num
 }
 
 /** Every set of the usual week, the most useful first. However many minutes there are, the plan is the start of this list. */
-export function order(usual: Usual, { choices = {}, extra = {} }: Wishes = {}): Step[] {
+export function order(usual: Usual, { choices = {}, extra = {}, done = [] }: Wishes = {}): Step[] {
   const pool = usual.lifts.filter((l) => choices[l.id] !== "out");
-  const asked = pool.filter((l) => choices[l.id] === "keep");
+  const count = new Map(done.map((d) => [d.exercise.id, d.sets]));
+  const asked = pool.filter((l) => choices[l.id] === "keep" && !count.has(l.id));
   const wanted = trained(pool);
   const steps: Step[] = [];
-  const count = new Map<string, number>();
-  const got = new Map<Muscle, number>();
+  const got = reach([], done);
   const add = (lift: UsualLift, why: Why) => {
     const reaches: Muscle[] = [];
     for (const [m, n] of gives(lift)) {
@@ -134,7 +156,7 @@ export function order(usual: Usual, { choices = {}, extra = {} }: Wishes = {}): 
 
   for (const l of asked) add(l, "asked");
   // The lift that reaches the most training first, so that a very short week still has the biggest ones.
-  const rest = smallest(pool, asked, wanted).filter((l) => !asked.includes(l));
+  const rest = smallest(pool, asked, wanted, done).filter((l) => !asked.includes(l));
   const worth = (l: UsualLift): number =>
     gives(l).reduce((n, [m, g]) => n + ((got.get(m) ?? 0) < enough(m) ? (wanted.get(m) ?? 0) * g : 0), 0) +
     l.weekly / 2;
@@ -145,7 +167,7 @@ export function order(usual: Usual, { choices = {}, extra = {} }: Wishes = {}): 
   }
   for (const s of [...steps]) for (let n = 0; n < (extra[s.lift.id] ?? 0); n++) add(s.lift, "slip");
   for (const l of pool) if (!count.has(l.id)) add(l, "lift");
-  const lifts = [...new Set(steps.map((s) => s.lift))];
+  const lifts = [...new Set([...steps.map((s) => s.lift), ...pool])];
   const most = Math.max(0, ...pool.map((l) => Math.round(l.weekly)));
   for (let nth = 2; nth <= most; nth++)
     for (const l of lifts) if ((count.get(l.id) ?? 0) < nth && nth <= Math.round(l.weekly)) add(l, "more");
@@ -184,30 +206,47 @@ export function fill(steps: Step[], sessions: number, perSet: number, minutes: n
     home.sets = sets;
     home.minutes = length(sets, perSet);
   }
-  // The big lifts come first in the gym, while the lifter is fresh.
-  for (const w of week)
-    w.lifts.sort((a, b) => Number(needsWarmUp(b.lift.exercise)) - Number(needsWarmUp(a.lift.exercise)));
+  for (const w of week) w.lifts.sort((a, b) => turn(a.lift) - turn(b.lift));
   return week;
 }
 
+/** The big lifts come first in the gym, while the lifter is fresh: the squat before the deadlift, and the row after both, because it leans on a tired back. */
+const FIRST: Muscle[] = ["quadriceps", "chest", "hamstrings", "glutes", "back", "shoulders"];
+function turn({ exercise }: UsualLift): number {
+  const at = FIRST.indexOf(exercise.main ?? "");
+  return (needsWarmUp(exercise) ? 0 : 100) + (at < 0 ? FIRST.length : at);
+}
+
 /** The muscles of the usual week that a plan leaves out. */
-export function goneOut(usual: Usual, sessions: Session[], choices: Record<string, Choice> = {}): Muscle[] {
-  const got = reach(sessions.flatMap((s) => s.lifts.map((l) => l.lift)));
+export function goneOut(
+  usual: Usual,
+  sessions: Session[],
+  choices: Record<string, Choice> = {},
+  done: Done[] = [],
+): Muscle[] {
+  const got = reach(
+    sessions.flatMap((s) => s.lifts.map((l) => l.lift)),
+    done,
+  );
   return [...trained(usual.lifts.filter((l) => choices[l.id] !== "out"))]
     .filter(([m]) => (got.get(m) ?? 0) < enough(m))
     .sort((a, b) => b[1] - a[1])
     .map(([m]) => m);
 }
 
-/** Two lighter sets before the first big lift, one before the next ones, none for a muscle that has just worked. */
-function warmUpsFor(lift: UsualLift, { lifts }: Session): number {
-  const { exercise } = lift;
-  if (!needsWarmUp(exercise) || (lift.best.kg ?? 0) < 20) return 0;
+/** From here on, a muscle that has just worked still needs a lighter set of this lift. */
+const LOADED = 60;
+
+/** Lighter sets before a big lift: more for a heavier one, two at least to begin with, and none for a light lift of a muscle that has just worked. */
+function warmUpsFor({ exercise, best }: UsualLift, { lifts }: Session): number {
+  const kg = (best.kg ?? 0) * (exercise.equipment === "dumbbell" ? 2 : 1);
+  if (!needsWarmUp(exercise) || (best.kg ?? 0) < 20) return 0;
   const warm = lifts.some(
     (l) => l.lift.exercise.main === exercise.main || l.lift.exercise.helps.includes(exercise.main ?? ""),
   );
-  if (warm) return 0;
-  return lifts.some((l) => l.warmUps > 0) ? 1 : 2;
+  if (warm && kg < LOADED) return 0;
+  const own = kg >= WARM.very ? 3 : kg >= WARM.heavy ? 2 : 1;
+  return lifts.some((l) => l.warmUps > 0) ? own : Math.max(2, own);
 }
 
 /** The length of the smallest week that reaches every muscle the lifter trains: minutes for each of its workouts. */
@@ -225,10 +264,10 @@ export function pilotMinutes(steps: Step[], sessions: number, perSet: number): n
 export function setsFor({ lift, warmUps, sets }: PlannedLift, step: number): WorkSet[] {
   const { kg, reps, meters, seconds } = lift.best;
   const best = { kg, reps, ...(meters ? { meters } : {}), ...(seconds ? { seconds } : {}) };
-  const share = warmUps === 2 ? [0.5, 0.75] : [0.65];
+  const share = warmUps === 3 ? [0.4, 0.6, 0.8] : warmUps === 2 ? [0.5, 0.75] : [0.65];
   const round = (kg: number) => Math.max(step, Math.round(kg / step) * step);
   const lighter = share
     .slice(0, warmUps)
-    .map((s): WorkSet => ({ type: "warmup", kg: round((best.kg ?? 0) * s), reps: 5 }));
+    .map((s): WorkSet => ({ type: "warmup", kg: round((best.kg ?? 0) * s), reps: s > 0.75 ? 3 : 5 }));
   return [...lighter, ...Array.from({ length: sets }, (): WorkSet => ({ ...best, type: "normal" }))];
 }

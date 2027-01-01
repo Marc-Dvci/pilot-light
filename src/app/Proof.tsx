@@ -55,8 +55,8 @@ export function Proof({ light, mine, unit, older }: Props) {
             </>
           ) : (
             <p>
-              No lift of yours has had four light weeks yet. In the logs that {LIGHT.people} other people have
-              published, lifts that got half of their usual sets or fewer for four weeks stayed within 5% of their best{" "}
+              No lift of yours has had four light weeks yet. In the logs that {LIGHT.people} other people have put on
+              GitHub, lifts that got half of their usual sets or fewer for four weeks stayed within 5% of their best{" "}
               {Math.round(LIGHT.held / 10)} times in 10. With usual training it was {Math.round(USUAL.held / 10)} in 10.
             </p>
           )}

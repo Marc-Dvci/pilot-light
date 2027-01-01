@@ -7,7 +7,15 @@ import { capital, muscle } from "./words";
 const CALM = "(prefers-reduced-motion: reduce)";
 
 /** The burner: a flame for every set of the usual week, and the muscles around it. */
-export function Hob({ ring, kept, total, usual }: { ring: Ring; kept: number; total: number; usual: boolean }) {
+interface Props {
+  ring: Ring;
+  kept: number;
+  total: number;
+  usual: boolean;
+  /** Sets that this week already holds, when only the rest of it is planned. */
+  done?: number;
+}
+export function Hob({ ring, kept, total, usual, done }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const fire = useRef<Burner>(undefined);
   const latest = useRef(ring);
@@ -38,12 +46,12 @@ export function Hob({ ring, kept, total, usual }: { ring: Ring; kept: number; to
   return (
     <figure
       className="hob"
-      aria-label={`${kept} of ${total} weekly sets stay. ${ring.sectors.map((s) => `${capital(muscle(s.muscle))}: ${s.kept > 0 ? `${s.kept} of ${s.sets}` : s.helped ? "helps in another lift" : "out"}`).join(". ")}.`}
+      aria-label={`${done ? `${done} of ${total} weekly sets done, ${kept} to go` : `${kept} of ${total} weekly sets stay`}. ${ring.sectors.map((s) => `${capital(muscle(s.muscle))}: ${s.kept > 0 ? `${s.kept} of ${s.sets}` : s.helped ? "helps in another lift" : "out"}`).join(". ")}.`}
     >
       {plain ? <img src={still} alt="" /> : <canvas ref={canvas} />}
       <p className="cap" aria-hidden="true">
         <b>{kept === 1 ? "1 set" : `${kept} sets`}</b>
-        <span>{usual ? "a week, as usual" : `instead of ${total}`}</span>
+        <span>{usual ? "a week, as usual" : done ? `to go, ${done} done` : `instead of ${total}`}</span>
       </p>
       <svg className="leads" viewBox="0 0 400 300" aria-hidden="true">
         {labels.map(({ muscle: m, kept: k, helped, x, y, flame }) => {

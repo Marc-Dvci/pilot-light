@@ -163,6 +163,28 @@ test.describe("the example", () => {
     await expect(h1(page)).toHaveText(PILOT);
   });
 
+  for (const key of ["End", "Home"])
+    test(`tells that story from the small week, with the knob left at its ${key.toLowerCase()}`, async ({ page }) => {
+      await page.goto("/");
+      await expect(h1(page)).toHaveText(PILOT);
+      await page.getByRole("slider").focus();
+      for (let i = 0; i < 40; i++) await page.keyboard.press(key === "End" ? "ArrowUp" : "ArrowDown");
+      await expect(h1(page)).not.toHaveText(PILOT);
+      await page.getByRole("button", { name: "See it after three short weeks" }).click();
+      await expect(h1(page)).toHaveText("Week 3: Bent Over Row slipped, so it gets one more set.");
+    });
+
+  test("plans only what is left of this week, when asked", async ({ page }) => {
+    await page.goto("/");
+    await expect(h1(page)).toHaveText(PILOT);
+    await page.getByLabel("Workouts a week").selectOption({ label: "once more this week" });
+    await expect(h1(page)).toHaveText(/^(\d+ minutes finish your week|Every muscle has had its sets this week)\.$/);
+    await expect(page.locator(".controls .lead")).toContainText("In the last seven days this lifter's");
+    await expect(page.getByLabel("Last day of the short weeks")).toHaveCount(0);
+    await page.getByLabel("Workouts a week").selectOption({ label: "once a week" });
+    await expect(h1(page)).toHaveText(PILOT);
+  });
+
   test("shows how the lifts came out of earlier light weeks", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".proof")).toContainText(/In \d+ stretches of four weeks or more/);
@@ -335,7 +357,7 @@ test.describe("a connected account", () => {
   test("turns down the lifter's own week, with the exercises they made", async ({ page }) => {
     await connect(page);
     // Four sets and five lighter ones, with three for getting started, at 4 minutes each.
-    await expect(h1(page)).toHaveText("44 minutes a week keeps it lit.");
+    await expect(h1(page)).toHaveText("48 minutes a week keeps it lit.");
     await expect(page.locator(".cap")).toContainText("4 sets");
     await expect(row(page, "My calf thing")).toContainText("Calves");
     await expect(row(page, "Squat (Barbell)")).toContainText("100\u00a0kg × 5");
@@ -369,7 +391,7 @@ test.describe("a connected account", () => {
     const { routines, writes } = await connect(page);
     await page.getByRole("button", { name: "Save it in Hevy" }).click();
     await expect(page.locator(".preview")).toContainText(
-      "This adds Pilot Light (4 exercises, 44 minutes) to your Hevy routines.",
+      "This adds Pilot Light (4 exercises, 48 minutes) to your Hevy routines.",
     );
     await page.getByText("Read the notes that go with it").click();
     await expect(page.locator(".preview li")).toHaveCount(5);
@@ -450,7 +472,7 @@ test.describe("a connected account", () => {
   test("follows each lift after the short workouts, without a reload, and proposes the extra set", async ({ page }) => {
     await page.clock.install({ time: now });
     const { events } = await connect(page);
-    await expect(h1(page)).toHaveText("44 minutes a week keeps it lit.");
+    await expect(h1(page)).toHaveText("48 minutes a week keeps it lit.");
     const short = (ago: number, bench: number) =>
       workout(
         ago,
@@ -473,6 +495,31 @@ test.describe("a connected account", () => {
     await expect(h1(page)).toHaveText("Week 1: Bench Press slipped, so it gets one more set.");
     await expect(row(page, "Bench Press")).toContainText("2 hard sets");
     await expect(page.getByRole("button", { name: "Update it in Hevy" })).toBeVisible();
+  });
+
+  test("finishes the week in a routine of its own, and leaves the other one alone", async ({ page }) => {
+    // The pulling day of this week is still to come.
+    const { routines } = await connect(page, { workouts: log.filter((_, i) => i !== 1) });
+    await page.getByLabel("Workouts a week").selectOption({ label: "once more this week" });
+    await expect(h1(page)).toHaveText(/^\d+ minutes finish your week\.$/);
+    await expect(row(page, "Squat (Barbell)")).toBeVisible();
+    await expect(row(page, "Bench Press")).toHaveCount(0);
+    for (let time = 0; time < 2; time++) {
+      await page.getByRole("button", { name: "Save it in Hevy" }).click();
+      await page.getByRole("button", { name: "Save 1 routine" }).click();
+      await expect(page.getByRole("status")).toContainText("Rest of the week is in your Hevy routines");
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Save it in Hevy" })).toBeVisible();
+    }
+    expect(routines.filter((r) => r.title === "Rest of the week")).toHaveLength(1);
+  });
+
+  test("says so when the week holds everything already", async ({ page }) => {
+    await connect(page);
+    await page.getByLabel("Workouts a week").selectOption({ label: "once more this week" });
+    await expect(h1(page)).toHaveText("Every muscle has had its sets this week.");
+    await expect(page.locator(".controls .lead")).toContainText("Nothing of the usual week is left.");
+    await expect(page.getByRole("button", { name: "Save it in Hevy" })).toHaveCount(0);
   });
 
   test("welcomes an account without workouts, and opens the example", async ({ page }) => {

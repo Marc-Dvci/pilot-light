@@ -107,6 +107,22 @@ header {
   gap: 1rem;
   color: var(--steel);
 }
+.what {
+  flex: 1;
+  padding-inline: 1.5rem;
+  color: #aebac6;
+}
+@media (max-width: 56rem) {
+  .what {
+    display: none;
+  }
+}
+.asks {
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: #aebac6;
+}
 .top {
   min-height: 34rem;
   padding-bottom: 2rem;

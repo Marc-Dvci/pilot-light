@@ -3,7 +3,7 @@ import type { Choice } from "../core/plan";
 
 /** What the lifter decided. It stays on this device. */
 export interface Settings {
-  /** Workouts a week. */
+  /** Workouts a week, or 0 for one that finishes this week. */
   sessions: number;
   /** Minutes for each of them, or the position of the knob. */
   minutes: number | "pilot" | "usual";

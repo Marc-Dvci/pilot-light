@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import table from "../../data/exercises.json";
 import { ring } from "../../src/core/flames";
-import { fill, goneOut, order, pilotMinutes, setsFor, trained, type Session } from "../../src/core/plan";
+import { fill, goneOut, lately, order, pilotMinutes, setsFor, trained, type Session } from "../../src/core/plan";
 import { usualWeek } from "../../src/core/week";
 import { id, lift, NAMES, NOW, weeks, workout } from "./make";
 
@@ -85,19 +85,19 @@ describe("the sets that fit", () => {
   const steps = order(usual);
   it("warms up twice for the first big lift, once for the next, and not for a muscle that has just worked", () => {
     const [s] = fill(steps, 1, 4, pilotMinutes(steps, 1, 4));
-    expect(s!.lifts.map((l) => l.warmUps)).toEqual([2, 1, 1, 0]);
-    expect(s).toMatchObject({ sets: 8, minutes: 44 });
+    expect(s!.lifts.map((l) => l.warmUps)).toEqual([2, 1, 2, 0]);
+    expect(s).toMatchObject({ sets: 9, minutes: 48 });
   });
   it("splits over two shorter workouts, without doing a lift twice", () => {
     const week = fill(steps, 2, 4, pilotMinutes(steps, 2, 4));
     expect(week).toHaveLength(2);
     const all = names(week).flat();
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toEqual(expect.arrayContaining(names(fill(steps, 1, 4, 44)).flat()));
-    expect(Math.max(...week.map((w) => w.minutes))).toBeLessThan(44);
+    expect(all).toEqual(expect.arrayContaining(names(fill(steps, 1, 4, 48)).flat()));
+    expect(Math.max(...week.map((w) => w.minutes))).toBeLessThan(48);
   });
   it("says which muscles go out when there is less time", () => {
-    expect(goneOut(usual, fill(steps, 1, 4, 44))).toEqual([]);
+    expect(goneOut(usual, fill(steps, 1, 4, 48))).toEqual([]);
     const out = goneOut(usual, fill(steps, 1, 4, 30));
     expect(out).toContain("abdominals");
     expect(out.length).toBeLessThan(5);
@@ -109,7 +109,7 @@ describe("the sets that fit", () => {
     expect(goneOut(usual, week, choices)).toEqual([]);
   });
   it("puts the big lifts first and keeps the lighter sets lighter", () => {
-    const [s] = fill(steps, 1, 4, 44);
+    const [s] = fill(steps, 1, 4, 48);
     expect(s!.lifts.at(-1)!.lift.title).toBe(NAMES.CRUNCH);
     const squat = s!.lifts.find((l) => l.lift.title === NAMES.SQUAT)!;
     const all = setsFor({ ...squat, warmUps: 2, sets: 2 }, 2.5);
@@ -119,6 +119,74 @@ describe("the sets that fit", () => {
       ["normal", 100, 6],
       ["normal", 100, 6],
     ]);
+  });
+});
+
+describe("a week of heavy lifts", () => {
+  const [SQUAT, PULL, BENCH, ROW] = [
+    "Squat (Barbell)",
+    "Deadlift (Barbell)",
+    "Bench Press (Barbell)",
+    "Bent Over Row (Barbell)",
+  ] as const;
+  const heavy = [1, 8, 15, 22].map((ago) =>
+    workout(ago, "Heavy", [lift(PULL, 4, 240, 3), lift(SQUAT, 4, 180, 4), lift(BENCH, 5, 115, 6), lift(ROW, 4, 90, 8)]),
+  );
+  const steps = order(usualWeek(heavy, NOW));
+  const [s] = fill(steps, 1, 5, pilotMinutes(steps, 1, 5));
+  it("squats before it pulls, and rows after both", () => {
+    expect(s!.lifts.map((l) => l.lift.title)).toEqual([SQUAT, BENCH, PULL, ROW]);
+  });
+  it("never starts one cold, and takes more lighter sets to a heavier one", () => {
+    expect(s!.lifts.map((l) => l.warmUps)).toEqual([3, 2, 3, expect.any(Number)]);
+    expect(s!.lifts.every((l) => l.warmUps > 0)).toBe(true);
+    expect(setsFor(s!.lifts[0]!, 2.5).map((x) => [x.kg, x.reps])).toEqual([
+      [72.5, 5],
+      [107.5, 5],
+      [145, 3],
+      [180, 4],
+    ]);
+  });
+});
+
+describe("the rest of a week", () => {
+  const plans = (...done: ReturnType<typeof workout>[]) => {
+    const log = [...done, ...weeks(4, 9)];
+    const held = lately(log, NOW);
+    const all = usualWeek(weeks(4, 9), NOW);
+    return { held, steps: order(all, { done: held }), all };
+  };
+  it("plans only the muscles without a set in the last seven days", () => {
+    const { steps, held, all } = plans(workout(2, "Upper", [lift(NAMES.BENCH, 4, 80, 6), lift(NAMES.ROW, 4, 70, 8)]));
+    expect(held.map((d) => [d.exercise.title, d.sets])).toEqual([
+      [NAMES.BENCH, 4],
+      [NAMES.ROW, 4],
+    ]);
+    const needed = steps.filter((x) => x.why === "muscle").map((x) => x.lift.title);
+    expect(needed.sort()).toEqual([NAMES.CRUNCH, NAMES.SQUAT].sort());
+    expect(goneOut(all, [], {}, held).sort()).toEqual(["abdominals", "quadriceps"]);
+    expect(goneOut(all, fill(steps, 1, 4, pilotMinutes(steps, 1, 4)), {}, held)).toEqual([]);
+  });
+  it("is done when every muscle has had its sets, and more time adds what the usual week still has", () => {
+    const { steps, all } = plans(
+      workout(2, "All", [
+        lift(NAMES.BENCH, 4, 80, 6),
+        lift(NAMES.ROW, 4, 70, 8),
+        lift(NAMES.SQUAT, 1, 100),
+        lift(NAMES.CRUNCH, 1, 40),
+      ]),
+    );
+    expect(pilotMinutes(steps, 1, 4)).toBe(0);
+    expect(steps[0]).toMatchObject({ why: "lift", lift: { title: NAMES.CURL } });
+    expect(steps.filter((x) => x.lift.title === NAMES.SQUAT)).toHaveLength(
+      Math.round(all.lifts.find((l) => l.title === NAMES.SQUAT)!.weekly) - 1,
+    );
+  });
+  it("leaves out older workouts and warm-ups", () => {
+    const old = workout(8, "Old", [lift(NAMES.BENCH, 3, 80)]);
+    const light = lift(NAMES.ROW, 2, 20);
+    light.sets.forEach((x) => (x.type = "warmup"));
+    expect(lately([old, workout(1, "Warm", [light])], NOW)).toEqual([]);
   });
 });
 

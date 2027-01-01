@@ -72,6 +72,13 @@ describe("the pace", () => {
 });
 
 describe("the usual week", () => {
+  it("leaves out a workout that is only a run", () => {
+    const run = (ago: number) =>
+      workout(ago, "Run", [{ ...lift("Running", 1), sets: [set(null, null, { seconds: 3000 })] }], 50);
+    const u = usualWeek([...weeks(6), ...[2, 5, 9, 12, 16, 19].map(run)], NOW);
+    expect(u.perWeek).toBe(2);
+    expect(u.minutes).toBe(usualWeek(weeks(6), NOW).minutes);
+  });
   it("is the average of the last four", () => {
     const u = usualWeek(weeks(10), NOW);
     expect(u).toMatchObject({ weeks: 4, perWeek: 2, minutes: 100, sets: 19 });

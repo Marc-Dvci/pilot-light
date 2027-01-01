@@ -25,3 +25,6 @@ export const LENGTH = {
     minutes: middleOf(published.minutes.short),
   },
 };
+
+/** From these weights on, in kilograms and in both hands together, a big lift gets two lighter sets before it, then three. */
+export const WARM = { heavy: 100, very: 160 };

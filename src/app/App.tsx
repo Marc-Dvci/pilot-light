@@ -3,7 +3,7 @@ import { LENGTH } from "../core/evidence";
 import { ring } from "../core/flames";
 import { lightWeeks } from "../core/light";
 import { DAY } from "../core/log";
-import { fill, goneOut, order, pilotMinutes, type Choice, type Session } from "../core/plan";
+import { fill, goneOut, lately, order, pilotMinutes, trained, type Choice, type Session } from "../core/plan";
 import { extraSets, IN_A_ROW, watch, type Watch } from "../core/watch";
 import { length, pace, usualWeek, START } from "../core/week";
 import { Hob } from "./Hob";
@@ -13,7 +13,24 @@ import { Save } from "./Save";
 import { iso, keepSettings, noon, readSettings, type Settings } from "./settings";
 import { useLog, type Log } from "./useLog";
 import { Week } from "./Week";
-import { day, headline, list, many, number, plain, saved, time, times, capital, dose, type Unit, step } from "./words";
+import {
+  capital,
+  day,
+  dose,
+  finishing,
+  headline,
+  list,
+  many,
+  muscle,
+  number,
+  plain,
+  saved,
+  some,
+  step,
+  time,
+  times,
+  type Unit,
+} from "./words";
 
 const NOTICES: Record<string, string> = {
   declined: "Hevy wasn't connected, because access was declined. You can connect at any time.",
@@ -46,13 +63,17 @@ export function App() {
   };
 
   const { workouts, custom } = log;
-  const { sessions, choices } = settings;
+  const { choices } = settings;
   const usual = useMemo(() => usualWeek(workouts, now, custom, step(log.unit)), [workouts, custom, now, log.unit]);
   const light = useMemo(() => lightWeeks(workouts, custom), [workouts, custom]);
   const watched = useMemo(() => watch(usual, workouts, now), [usual, workouts, now]);
+  const week7 = useMemo(() => lately(workouts, now, custom), [workouts, now, custom]);
+  const finish = settings.sessions === 0 && week7.length > 0;
+  const sessions = settings.sessions || 1;
+  const done = useMemo(() => (finish ? week7 : []), [finish, week7]);
   const made = useMemo(() => {
     const perSet = pace(workouts, custom).minutes;
-    const steps = order(usual, { choices, extra: extraSets(watched) });
+    const steps = order(usual, finish ? { choices, done } : { choices, extra: extraSets(watched) });
     const pilot = pilotMinutes(steps, sessions, perSet);
     const shortest =
       Math.ceil(length(steps[0] ? (fill(steps.slice(0, 1), 1, perSet, Infinity)[0]?.sets ?? 1) : 1, perSet) / EVERY) *
@@ -62,7 +83,7 @@ export function App() {
       Math.ceil(pilot / EVERY + 3) * EVERY,
     );
     return { perSet, steps, pilot, stops: stopsFor(shortest, longest, pilot) };
-  }, [usual, workouts, custom, choices, sessions, watched]);
+  }, [usual, workouts, custom, choices, sessions, watched, finish, done]);
 
   const { perSet, steps, pilot, stops } = made;
   const wanted = settings.minutes === "pilot" ? pilot : settings.minutes === "usual" ? Infinity : settings.minutes;
@@ -73,13 +94,22 @@ export function App() {
     [steps, sessions, perSet, pilot, stop, full],
   );
   const sets = Math.round(usual.sets);
-  const kept = full ? sets : week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
+  const before = Math.min(
+    sets,
+    done.reduce((n, d) => n + d.sets, 0),
+  );
+  const kept = full
+    ? Math.max(0, sets - before)
+    : week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
 
   // The page opens on the usual week, then turns itself down.
   const reads = log.enough ? undefined : log.progress;
   const ready = usual.lifts.length > 0 && reads === undefined;
   const opened = useOpened(ready);
-  const flames = useMemo(() => ring(usual, steps, week, full || !opened), [usual, steps, week, full, opened]);
+  const flames = useMemo(
+    () => ring(usual, steps, week, full || !opened, done),
+    [usual, steps, week, full, opened, done],
+  );
 
   const minutes = Math.max(0, ...week.map((s) => s.minutes));
   const inPlan = new Set(week.flatMap((s) => s.lifts.map((l) => l.lift.id)));
@@ -93,6 +123,22 @@ export function App() {
   const whose = log.mine ? "Your" : "This lifter's";
   const [title, lead] = ((): [string, string] => {
     if (reads !== undefined) return [reading(reads), "One flame for every set of your usual week."];
+    if (finish) {
+      const left = goneOut(usual, week, choices, done);
+      const missing = goneOut(usual, [], choices, done);
+      const had = [...trained(usual.lifts).keys()].filter((m) => !missing.includes(m));
+      const extra = setsOf(week) - setsOf(fill(steps, 1, perSet, pilot));
+      const so =
+        had.length > 0
+          ? `In the last seven days ${log.mine ? "your" : "this lifter's"} ${some(had)} had their sets.`
+          : "";
+      return [
+        finishing(spent, pilot, left, extra),
+        missing.length === 0
+          ? `${so} ${steps.length > 0 ? "With time left, turn the knob up for the next most useful ones." : "Nothing of the usual week is left."}`
+          : `${so} ${left.length > 0 ? "" : `This adds your ${some(missing)}, at the usual weights.`}`.trim(),
+      ];
+    }
     if (watched && atPilot) return [progress(watched, now), since(watched, time(spent), time(usual.minutes), log.unit)];
     const more = setsOf(week) - setsOf(fill(steps, sessions, perSet, pilot));
     const shown = {
@@ -110,17 +156,17 @@ export function App() {
       ];
     const theirs = `${whose} usual week is ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)}`;
     const what = atPilot
-      ? "This is the smallest one that still works every muscle, at the usual weights."
+      ? "This is the smallest one that still reaches every muscle, at the usual weights."
       : "This one keeps the usual weights and drops most of the sets.";
     if (back < LITTLE)
       return [
         headline(shown, usual),
-        `${theirs}, so there is little to turn down. This one works every muscle once, at the usual weights.`,
+        `${theirs}, so there is little to turn down. This one reaches every muscle once, at the usual weights.`,
       ];
     return [
       headline(shown, usual),
       usual.ended
-        ? `${whose} last ordinary weeks ended on ${day(usual.ended)}, with ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)} a week. ${atPilot ? "This one is the smallest that works every muscle" : "This one is shorter"}, and it starts again lighter.`
+        ? `${whose} last ordinary weeks ended on ${day(usual.ended)}, with ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)} a week. ${atPilot ? "This one is the smallest that reaches every muscle" : "This one is shorter"}, and it starts again lighter.`
         : `${until > now ? `No time until ${day(until)}? ` : ""}${theirs}. ${what} It gives back ${saved(back)} a week.`,
     ];
   })();
@@ -132,6 +178,9 @@ export function App() {
           <a className="logo" href="/">
             Pilot Light
           </a>
+          {!log.mine && (
+            <p className="what">The smallest training week that still reaches every muscle, from your own Hevy log</p>
+          )}
           <Account log={log} onLeave={() => void leave().finally(() => setSettings(readSettings()))} />
         </header>
         {log.waiting ? (
@@ -148,7 +197,13 @@ export function App() {
           </div>
         ) : (
           <section className="top" aria-label="The burner">
-            <Hob ring={flames} kept={opened ? kept : sets} total={sets} usual={full || !opened} />
+            <Hob
+              ring={flames}
+              kept={opened ? kept : sets}
+              total={sets}
+              usual={(full && !finish) || !opened}
+              done={finish ? before : undefined}
+            />
             <div className="controls">
               {notice && !log.mine && <p role="alert">{notice}</p>}
               {log.failed && <Failed retry={retry} />}
@@ -156,49 +211,62 @@ export function App() {
               <p className="lead">{lead}</p>
               {reads === undefined && (
                 <div className="dials">
-                  <Knob
-                    stops={stops}
-                    now={opened ? stop : (stops.at(-1) ?? stop)}
-                    onTurn={(s) => change({ minutes: s.pilot ? "pilot" : s.at })}
-                  />
+                  {(!finish || steps.length > 0) && (
+                    <Knob
+                      stops={stops}
+                      now={opened ? stop : (stops.at(-1) ?? stop)}
+                      onTurn={(s) => change({ minutes: s.pilot ? "pilot" : s.at })}
+                    />
+                  )}
                   <div>
                     <p className="sentence">
                       I can train{" "}
                       <label>
                         <span className="hidden">Workouts a week</span>
-                        <select value={sessions} onChange={(e) => change({ sessions: Number(e.target.value) })}>
+                        <select
+                          value={finish ? 0 : sessions}
+                          onChange={(e) => change({ sessions: Number(e.target.value), minutes: "pilot" })}
+                        >
                           {[1, 2, 3].map((n) => (
                             <option key={n} value={n}>
                               {times(n)}
                             </option>
                           ))}
+                          {week7.length > 0 && <option value={0}>once more this week</option>}
                         </select>
-                      </label>{" "}
-                      until{" "}
-                      <label>
-                        <span className="hidden">Last day of the short weeks</span>
-                        <span className="date">
-                          {day(until)}
-                          <input
-                            type="date"
-                            value={settings.until}
-                            min={iso(now)}
-                            onChange={(e) => e.target.value && change({ until: e.target.value })}
-                            onClick={(e) => e.currentTarget.showPicker?.()}
-                          />
-                        </span>
                       </label>
+                      {!finish && (
+                        <>
+                          {" "}
+                          until{" "}
+                          <label>
+                            <span className="hidden">Last day of the short weeks</span>
+                            <span className="date">
+                              {day(until)}
+                              <input
+                                type="date"
+                                value={settings.until}
+                                min={iso(now)}
+                                onChange={(e) => e.target.value && change({ until: e.target.value })}
+                                onClick={(e) => e.currentTarget.showPicker?.()}
+                              />
+                            </span>
+                          </label>
+                        </>
+                      )}
                       .
                     </p>
-                    {(!full || !log.mine) && (
+                    {(!full || !log.mine || finish) && week.length > 0 && (
                       <Save
                         key={JSON.stringify(settings)}
                         sessions={week}
                         settings={settings}
                         unit={log.unit}
                         connected={log.mine}
-                        again={!!watched}
-                        slipped={slipped}
+                        again={!!watched && !finish}
+                        slipped={finish ? new Set() : slipped}
+                        finish={finish}
+                        now={now}
                       />
                     )}
                   </div>
@@ -213,21 +281,36 @@ export function App() {
           {!log.mine && (
             <p className="example">
               This is an example log.{" "}
-              <button className="link" onClick={() => showExample(!log.short)}>
+              <button
+                className="link"
+                onClick={() => {
+                  // The story starts from the small week, wherever the knob was left.
+                  change({ minutes: "pilot", sessions: 1, choices: {} });
+                  showExample(!log.short);
+                }}
+              >
                 {log.short
                   ? "Back to the day before the short weeks"
                   : "See it after three short weeks, when a lift has slipped"}
               </button>
             </p>
           )}
-          {!full && (
+          {(!full || finish) && week.length > 0 && (
             <section aria-labelledby="week-title">
-              <h2 id="week-title">{sessions === 1 ? "The workout" : `The ${number(sessions)} workouts`}</h2>
+              <h2 id="week-title">
+                {finish
+                  ? "What is left of the week"
+                  : sessions === 1
+                    ? "The workout"
+                    : `The ${number(sessions)} workouts`}
+              </h2>
               <p className="lead">
-                {explain(atPilot, week, pace(workouts, custom).from, perSet, log.mine)}
-                {until > now
-                  ? ` ${capital(many(Math.max(1, Math.round(((until - now) / (7 * DAY)) * sessions)), "workout"))} to go until ${day(until)}. Then turn the knob back up: your usual routines are still in Hevy, as you left them.`
-                  : " The short weeks are over: turn the knob back up. Your usual routines are in Hevy, as you left them."}
+                {explain(atPilot, week, pace(workouts, custom).from, perSet, log.mine, finish)}
+                {finish
+                  ? ""
+                  : until > now
+                    ? ` ${capital(many(Math.max(1, Math.round(((until - now) / (7 * DAY)) * sessions)), "workout"))} to go until ${day(until)}. Then turn the knob back up: your usual routines are still in Hevy, as you left them.`
+                    : " The short weeks are over: turn the knob back up. Your usual routines are in Hevy, as you left them."}
               </p>
               <Week
                 sessions={week}
@@ -245,6 +328,7 @@ export function App() {
       <footer>
         <a href="/method.html">Method</a>
         <a href="/privacy.html">Privacy</a>
+        <a href="https://github.com/Marc-Dvci/pilot-light">Source code</a>
         <span>An independent companion for Hevy.</span>
       </footer>
     </>
@@ -307,10 +391,19 @@ function since({ lifts, workouts }: Watch, next: string, usual: string, unit: Un
 }
 
 /** Which sets, and how they become minutes. */
-function explain(atPilot: boolean, week: Session[], from: number, perSet: number, mine: boolean): string {
-  const what = atPilot
-    ? `A short list of lifts that reaches every muscle ${mine ? "you train" : "of the usual week"}, with none to spare, and the ones done most often.`
-    : "The most useful sets first, as many as fit.";
+function explain(
+  atPilot: boolean,
+  week: Session[],
+  from: number,
+  perSet: number,
+  mine: boolean,
+  finish: boolean,
+): string {
+  const what = finish
+    ? "The lifts that reach what the last seven days left out, the most useful sets first."
+    : atPilot
+      ? `A short list of lifts that reaches every muscle ${mine ? "you train" : "of the usual week"}, with none to spare, and the ones done most often.${alongside(week, mine)}`
+      : "The most useful sets first, as many as fit.";
   const hard = setsOf(week);
   const lighter = week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.warmUps, 0), 0);
   const sets = `${many(hard, "hard set")}${lighter > 0 ? ` and ${number(lighter)} lighter ${lighter === 1 ? "one" : "ones"}` : ""}`;
@@ -321,6 +414,17 @@ function explain(atPilot: boolean, week: Session[], from: number, perSet: number
   const start = `plus the time of ${number(START)} to get going${week.length > 1 ? ", each time" : ""}`;
   return `${what} The minutes are ${sets} at ${pace}, rest included, ${start}. Half of the time, such an estimate is within ${LENGTH.short.minutes} minutes.`;
 }
+
+/** The muscles that only work along in another one's lift. */
+function alongside(week: Session[], mine: boolean): string {
+  const lifts = week.flatMap((s) => s.lifts.map((l) => l.lift.exercise));
+  const own = new Set(lifts.map((e) => e.main));
+  const along = [...new Set(lifts.flatMap((e) => e.helps))].filter((m) => !own.has(m) && ARMS.includes(m));
+  return along.length > 0
+    ? ` ${mine ? "Your" : "The"} ${list(along.map(muscle))} get half a set in each bigger lift.`
+    : "";
+}
+const ARMS = ["shoulders", "triceps", "biceps"];
 
 function Failed({ retry }: { retry: () => void }) {
   return (

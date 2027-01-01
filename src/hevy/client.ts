@@ -1,4 +1,4 @@
-import { isOurs, type HevyWorkout } from "../core/log";
+import { isOurs, type HevyWorkout, REST_NAME } from "../core/log";
 import type { Template } from "../core/exercises";
 import { MARK } from "../core/save";
 
@@ -169,7 +169,7 @@ export async function routines(): Promise<SavedRoutine[]> {
       all.push({
         id,
         title,
-        ours: isOurs(title) && notes.some((n) => n.includes(MARK)),
+        ours: (isOurs(title) || title === REST_NAME) && notes.some((n) => n.includes(MARK)),
         rests: Object.fromEntries(rests),
       });
     }

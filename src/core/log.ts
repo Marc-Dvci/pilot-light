@@ -67,6 +67,8 @@ export function toWorkout(w: HevyWorkout): Workout {
 
 /** The routines of this app carry this name, so its workouts can be told from the usual ones. */
 export const NAME = "Pilot Light";
+/** The routine that finishes a week. Its workouts are ordinary ones. */
+export const REST_NAME = "Rest of the week";
 export const isOurs = (title: string): boolean => /^pilot light( [23])?$/i.test(title.trim());
 
 export const working = (sets: WorkSet[]): WorkSet[] => sets.filter((s) => s.type !== "warmup");

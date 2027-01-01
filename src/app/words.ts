@@ -91,6 +91,18 @@ export function headline(
       : `${capital(NUMBERS[sessions] ?? "")} workouts of up to ${m} minutes keep it lit`;
   return more > 0 ? `${keeps}, with ${many(more, "set")} to spare.` : `${keeps}.`;
 }
+/** The sentence on top when only the rest of this week is planned. */
+export function finishing(minutes: number, pilot: number, left: Muscle[], more: number): string {
+  if (pilot === 0 && more === 0) return "Every muscle has had its sets this week.";
+  if (left.length > 0) return `${many(Math.round(minutes), "minute")} leave your ${some(left)} for next week.`;
+  return `${many(Math.round(minutes), "minute")} finish your week${more > 0 ? `, with ${many(more, "set")} to spare` : ""}.`;
+}
+/** Three names at most, and how many more there are. */
+export const some = (muscles: Muscle[]): string => {
+  const names = muscles.slice(0, muscles.length === 4 ? 4 : 3).map(muscle);
+  const rest = muscles.length - names.length;
+  return rest > 0 ? `${names.join(", ")} and ${rest} more` : list(names);
+};
 const NUMBERS = ["no", "one", "two", "three", "four", "five", "six"];
 export const number = (n: number): string => NUMBERS[n] ?? String(n);
 export const times = (n: number): string =>
@@ -120,6 +132,10 @@ export function noteFor({ lift, sets }: PlannedLift, unit: Unit, slipped = false
 /** The note on the routine itself. */
 export const about = (until: number): string =>
   `The small week that keeps the big one alive, until ${day(until)}. Few sets, usual weights.`;
+
+/** The note on the routine that finishes a week. */
+export const aboutRest = (now: number): string =>
+  `What was left of the week on ${day(now)}: the muscles without a hard set in seven days, at the usual weights.`;
 
 /** What a lift keeps alive. */
 export function keeps({ exercise }: UsualLift): { main: string; helps: string } {

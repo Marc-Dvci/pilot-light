@@ -1,6 +1,6 @@
 /** Writes the method and privacy pages from the rules in the code: node scripts/build_pages.ts */
 import { writeFileSync } from "node:fs";
-import { ALARM, LENGTH, LIGHT, USUAL } from "../src/core/evidence.ts";
+import { ALARM, LENGTH, LIGHT, USUAL, WARM } from "../src/core/evidence.ts";
 
 const page = (name: string, description: string, body: string) => `<!doctype html>
 <html lang="en">
@@ -40,12 +40,13 @@ writeFileSync(
         <li><b>One set for each of your other lifts,</b> the ones you do most first.</li>
         <li><b>Second sets, then third ones,</b> up to your usual week.</li>
       </ol>
-      <p>You can keep any lift or leave it out, and the list is made again around your choice. A muscle that gets less than one set a week isn't counted, and cardio stays out of it.</p>
+      <p>You can keep any lift or leave it out, and the list is made again around your choice. A muscle that gets less than one set a week isn't counted. Cardio stays out of it, and so does a workout that is only a run.</p>
+      <p>Choose "once more this week" and the same list starts from what you have already done. A muscle with its sets in the last seven days is taken as fed, and the minutes go to the others.</p>
 
       <h2>Which weight</h2>
       <p>The one you already lift. For each exercise, the page takes your best set of every workout in those four weeks and picks the middle one: what you can do on an ordinary day. A single or a double is a test of
       strength, so a longer set is preferred. After six weeks or more without a lift, it starts again at 80% of that weight, because reviews
-      find strength slipping ${study(23529287, "after about three weeks without training")}. The first big lift gets two lighter sets before it, at half and three quarters of the weight, and the next big ones get one.</p>
+      find strength slipping ${study(23529287, "after about three weeks without training")}. Every big lift gets lighter sets before it: one, two from ${WARM.heavy} kg and for the first of the day, three from ${WARM.very} kg. They count in the minutes. The squat comes before the deadlift, and the row after both.</p>
 
       <h2>How long it takes</h2>
       <p>Hevy knows when each of your workouts began and ended. Pilot Light divides the minutes by the number of sets plus three, for getting started and moving around, and takes the median of your last 20 workouts. I
@@ -95,7 +96,7 @@ writeFileSync(
       <h2>Where it is kept</h2>
       <p>Everything is worked out in your browser, and your workouts are stored there so that the next visit is quick. So are the minutes, the date and your choices. The server signs you in and passes your requests to Hevy without storing
       them. Your sign-in is kept in an encrypted cookie that only this server can read. It ends 90 days after your last visit to the page.</p>
-      <p>There are no ads, no analytics and no artificial intelligence service. Nothing is shared with anyone, and data from different people is never put together. The site runs on Cloudflare.</p>
+      <p>There are no ads, no analytics and no artificial intelligence service. Nothing is shared with anyone, and the workouts of connected accounts are never put together. The figures on the method page come from files that lifters have put on GitHub themselves. The site runs on Cloudflare.</p>
       <h2>How to remove it</h2>
       <p>Press Disconnect. That deletes the workouts and your choices from this browser, and the sign-in cookie. You can also end the access from Hevy, under Settings, in Apps and AI plugins. Routines that you saved stay in
       Hevy until you delete them there.</p>

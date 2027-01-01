@@ -1,6 +1,6 @@
 {
   "name": "pilot-light",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Pilot Light turns your Hevy training down to the smallest week that still works every muscle, and watches each lift until you are back.",

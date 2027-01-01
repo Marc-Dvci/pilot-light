@@ -1,5 +1,5 @@
 import type { Muscle } from "./exercises";
-import { trained, type Session, type Step } from "./plan";
+import { trained, type Done, type Session, type Step } from "./plan";
 import type { Usual } from "./week";
 
 /** Around the burner, neighbours on the body stay neighbours. */
@@ -50,13 +50,17 @@ export interface Ring {
 }
 
 /** One flame for every set of the usual week, by muscle. A set keeps its place whatever the minutes, and the first to stay is in the middle of its muscle. */
-export function ring(usual: Usual, steps: Step[], sessions: Session[], full = false): Ring {
-  const kept = new Map(sessions.flatMap((s) => s.lifts.map((l) => [l.lift.id, l.sets] as const)));
+export function ring(usual: Usual, steps: Step[], sessions: Session[], full = false, done: Done[] = []): Ring {
+  const kept = new Map(done.map((d) => [d.exercise.id, d.sets]));
+  for (const s of sessions) for (const l of s.lifts) kept.set(l.lift.id, (kept.get(l.lift.id) ?? 0) + l.sets);
   const first = new Map<string, number>();
   steps.forEach((s, i) => {
     if (!first.has(s.lift.id)) first.set(s.lift.id, i);
   });
-  const helped = new Set(sessions.flatMap((s) => s.lifts.flatMap((l) => l.lift.exercise.helps)));
+  const helped = new Set([
+    ...done.flatMap((d) => d.exercise.helps),
+    ...sessions.flatMap((s) => s.lifts.flatMap((l) => l.lift.exercise.helps)),
+  ]);
   const groups = new Map<Muscle, { lift: string; lit: number }[]>();
   const lifts = [...usual.lifts].sort((a, b) => (first.get(a.id) ?? Infinity) - (first.get(b.id) ?? Infinity));
   for (const l of lifts) {

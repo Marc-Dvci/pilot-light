@@ -127,7 +127,14 @@ function returning(usual: Best, since: Best | undefined, step: number): Pick<Usu
 export function usualWeek(all: Workout[], now: number, custom: Record<string, Template> = {}, step = 2.5): Usual {
   const since = started(all, now);
   const before = all
-    .filter((w) => w.start <= now && w.start < since && !isOurs(w.title) && w.lifts.length > 0)
+    .filter(
+      (w) =>
+        w.start <= now &&
+        w.start < since &&
+        !isOurs(w.title) &&
+        // A run on its own is another kind of training, and stays out of the week.
+        w.lifts.some((l) => !exercise(l.id, l.title, custom).cardio),
+    )
     .sort((a, b) => b.start - a.start);
   const end = lastOrdinary(before);
   const usual = before.filter((w) => w.start <= end);

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { NAME } from "../core/log";
+import { isOurs, NAME, REST_NAME } from "../core/log";
 import type { Session } from "../core/plan";
 import { routineTitle, toBody } from "../core/save";
 import * as hevy from "../hevy/client";
 import { noon, type Settings } from "./settings";
-import { about, list, many, noteFor, step, time, type Unit } from "./words";
+import { about, aboutRest, list, many, noteFor, step, time, type Unit } from "./words";
 
 type State =
   | { at: "idle" | "preview" | "saving" }
@@ -19,13 +19,16 @@ interface Props {
   /** Short workouts have been done, so the routine is there already. */
   again: boolean;
   slipped: Set<string>;
+  /** Only what is left of this week, in a routine of its own. */
+  finish: boolean;
+  now: number;
 }
 
 /** The short week as routines: shown first, then saved in Hevy. */
-export function Save({ sessions, settings, unit, connected, again, slipped }: Props) {
+export function Save({ sessions, settings, unit, connected, again, slipped, finish, now }: Props) {
   const [state, setState] = useState<State>({ at: "idle" });
-  const titles = sessions.map((_, i) => routineTitle(i));
-  const note = about(noon(settings.until));
+  const titles = sessions.map((_, i) => (finish ? REST_NAME : routineTitle(i)));
+  const note = finish ? aboutRest(now) : about(noon(settings.until));
 
   const save = async () => {
     setState({ at: "saving" });
@@ -48,7 +51,12 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
         else await hevy.addRoutine({ ...body, folder_id: null });
         saved++;
       }
-      setState({ at: "done", spare: routines.filter((r) => r.ours && !titles.includes(r.title)).map((r) => r.title) });
+      setState({
+        at: "done",
+        spare: finish
+          ? []
+          : routines.filter((r) => r.ours && isOurs(r.title) && !titles.includes(r.title)).map((r) => r.title),
+      });
     } catch (e) {
       setState({ at: "failed", saved, full: e instanceof hevy.HevyError && e.code === "routine-limit-exceeded" });
     }
@@ -60,15 +68,22 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
         {again ? "Update it in Hevy" : "Save it in Hevy"}
       </button>
     ) : (
-      <a className="main" href="/auth/login">
-        Connect Hevy to see yours
-      </a>
+      <>
+        <a className="main" href="/auth/login">
+          Connect Hevy to see yours
+        </a>
+        <p className="asks">
+          Pilot Light reads your workouts and routines, and adds one only when you press Save. Your log stays in this
+          browser.
+        </p>
+      </>
     );
   if (state.at === "done")
     return (
       <p role="status" className="said">
         Saved. {list(titles)} {titles.length === 1 ? "is" : "are"} in your Hevy routines. Start{" "}
-        {titles.length === 1 ? "it" : "one"} at the gym, then come back here to see what held.
+        {titles.length === 1 ? "it" : "one"} at the gym
+        {finish ? "." : ", then come back here to see what held."}
         {state.spare.length > 0 &&
           ` ${list(state.spare)} ${state.spare.length === 1 ? "is" : "are"} no longer part of it, and you can delete ${state.spare.length === 1 ? "it" : "them"} in Hevy.`}
       </p>
