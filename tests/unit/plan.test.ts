@@ -1,0 +1,170 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import table from "../../data/exercises.json";
+import { ring } from "../../src/core/flames";
+import { fill, goneOut, order, pilotMinutes, setsFor, trained, type Session } from "../../src/core/plan";
+import { usualWeek } from "../../src/core/week";
+import { id, lift, NAMES, NOW, weeks, workout } from "./make";
+
+const usual = usualWeek(weeks(8), NOW);
+const names = (week: Session[]) => week.map((s) => s.lifts.map((l) => l.lift.title));
+const sets = (week: Session[]) => new Map(week.flatMap((s) => s.lifts.map((l) => [l.lift.id, l.sets] as const)));
+
+describe("the order of the sets", () => {
+  const steps = order(usual);
+  it("starts with the fewest lifts that reach every muscle", () => {
+    const first = steps.filter((s) => s.why === "muscle");
+    expect(first.map((s) => s.lift.title)).toEqual(
+      [NAMES.ROW, NAMES.BENCH, NAMES.SQUAT, NAMES.CRUNCH].sort(
+        (a, b) => first.findIndex((s) => s.lift.title === a) - first.findIndex((s) => s.lift.title === b),
+      ),
+    );
+    expect(first.flatMap((s) => s.reaches).sort()).toEqual(["abdominals", "back", "biceps", "chest", "quadriceps"]);
+  });
+  it("then gives the other lifts a set, and only then a second one to each", () => {
+    const curl = steps.findIndex((s) => s.lift.title === NAMES.CURL);
+    expect(steps[curl]!.why).toBe("lift");
+    expect(steps.findIndex((s) => s.nth === 2)).toBeGreaterThan(curl);
+  });
+  it("holds the whole usual week, and not a set more", () => {
+    const count = new Map<string, number>();
+    for (const s of steps) count.set(s.lift.id, (count.get(s.lift.id) ?? 0) + 1);
+    for (const l of usual.lifts) expect(count.get(l.id)).toBe(Math.round(l.weekly));
+  });
+  it("puts a lift first that the lifter wants to keep, and never brings back one that is out", () => {
+    const wished = order(usual, { choices: { [id(NAMES.CURL)]: "keep", [id(NAMES.SQUAT)]: "out" } });
+    expect(wished[0]).toMatchObject({ why: "asked", lift: { title: NAMES.CURL } });
+    expect(wished.some((s) => s.lift.title === NAMES.SQUAT)).toBe(false);
+  });
+  it("gives a set more to a lift that slipped, before any other lift", () => {
+    const more = order(usual, { extra: { [id(NAMES.ROW)]: 1 } });
+    const slip = more.findIndex((s) => s.why === "slip");
+    expect(more[slip]).toMatchObject({ nth: 2, lift: { title: NAMES.ROW } });
+    expect(more.slice(slip + 1).every((s) => s.why === "lift" || s.why === "more")).toBe(true);
+  });
+  it("chooses the lift that is done most when two would do", () => {
+    const two = [1, 8, 15, 22].map((ago) =>
+      workout(ago, "Push", [lift("Chest Press (Machine)", 2), lift("Incline Bench Press (Barbell)", 6)]),
+    );
+    expect(order(usualWeek(two, NOW))[0]!.lift.title).toBe("Incline Bench Press (Barbell)");
+  });
+  it("leaves out a muscle that gets less than one set a week", () => {
+    const rare = [...weeks(8), workout(2, "Calves", [lift("Seated Calf Raise", 3)])];
+    const u = usualWeek(rare, NOW);
+    expect(u.lifts.find((l) => l.title === "Seated Calf Raise")?.weekly).toBe(0.75);
+    expect(trained(u.lifts).has("calves")).toBe(false);
+  });
+});
+
+describe("the sets that fit", () => {
+  const steps = order(usual);
+  it("warms up twice for the first big lift, once for the next, and not for a muscle that has just worked", () => {
+    const [s] = fill(steps, 1, 4, pilotMinutes(steps, 1, 4));
+    expect(s!.lifts.map((l) => l.warmUps)).toEqual([2, 1, 1, 0]);
+    expect(s).toMatchObject({ sets: 8, minutes: 44 });
+  });
+  it("splits over two shorter workouts, without doing a lift twice", () => {
+    const week = fill(steps, 2, 4, pilotMinutes(steps, 2, 4));
+    expect(week).toHaveLength(2);
+    const all = names(week).flat();
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toEqual(expect.arrayContaining(names(fill(steps, 1, 4, 44)).flat()));
+    expect(Math.max(...week.map((w) => w.minutes))).toBeLessThan(44);
+  });
+  it("says which muscles go out when there is less time", () => {
+    expect(goneOut(usual, fill(steps, 1, 4, 44))).toEqual([]);
+    const out = goneOut(usual, fill(steps, 1, 4, 30));
+    expect(out).toContain("abdominals");
+    expect(out.length).toBeLessThan(5);
+  });
+  it("puts the big lifts first and keeps the lighter sets lighter", () => {
+    const [s] = fill(steps, 1, 4, 44);
+    expect(s!.lifts.at(-1)!.lift.title).toBe(NAMES.CRUNCH);
+    const squat = s!.lifts.find((l) => l.lift.title === NAMES.SQUAT)!;
+    const all = setsFor({ ...squat, warmUps: 2, sets: 2 }, 2.5);
+    expect(all.map((x) => [x.type, x.kg, x.reps])).toEqual([
+      ["warmup", 50, 5],
+      ["warmup", 75, 5],
+      ["normal", 100, 6],
+      ["normal", 100, 6],
+    ]);
+  });
+});
+
+const TITLES = Object.values(table).map((r) => r[0] as string);
+const anyLog = fc.array(
+  fc.record({
+    ago: fc.integer({ min: 0, max: 60 }),
+    minutes: fc.integer({ min: 0, max: 150 }),
+    lifts: fc.uniqueArray(
+      fc.record({
+        title: fc.constantFrom(...TITLES),
+        sets: fc.integer({ min: 1, max: 6 }),
+        kg: fc.integer({ min: 0, max: 200 }),
+        reps: fc.integer({ min: 1, max: 20 }),
+      }),
+      { minLength: 1, maxLength: 7, selector: (l) => l.title },
+    ),
+  }),
+  { minLength: 1, maxLength: 12 },
+);
+const read = (
+  log: { ago: number; minutes: number; lifts: { title: string; sets: number; kg: number; reps: number }[] }[],
+) =>
+  usualWeek(
+    log.map((w) =>
+      workout(
+        w.ago,
+        "Day",
+        w.lifts.map((l) => lift(l.title, l.sets, l.kg || null, l.reps)),
+        w.minutes,
+      ),
+    ),
+    NOW,
+  );
+
+describe("whatever the log", () => {
+  it("more minutes never take a set away, and the time is never passed", () => {
+    fc.assert(
+      fc.property(
+        anyLog,
+        fc.integer({ min: 1, max: 3 }),
+        fc.integer({ min: 10, max: 90 }),
+        fc.integer({ min: 0, max: 60 }),
+        (log, sessions, minutes, extra) => {
+          const steps = order(read(log));
+          const [less, more] = [fill(steps, sessions, 3, minutes), fill(steps, sessions, 3, minutes + extra)];
+          for (const [lift, n] of sets(less)) expect(sets(more).get(lift) ?? 0).toBeGreaterThanOrEqual(n);
+          for (const s of less) expect(s.minutes).toBeLessThanOrEqual(minutes + 0.5);
+        },
+      ),
+      { numRuns: 150 },
+    );
+  });
+  it("the pilot light reaches every muscle of the usual week, and no lift in it is useless", () => {
+    fc.assert(
+      fc.property(anyLog, (log) => {
+        const u = read(log);
+        const steps = order(u).filter((s) => s.why === "muscle");
+        const week = (list: typeof steps) => fill(list, 1, 3, Infinity);
+        expect(goneOut(u, week(steps))).toEqual([]);
+        for (const s of steps) expect(goneOut(u, week(steps.filter((o) => o !== s))).length).toBeGreaterThan(0);
+      }),
+      { numRuns: 150 },
+    );
+  });
+  it("there is one flame for each set, they never share a place, and as many burn as there are sets", () => {
+    fc.assert(
+      fc.property(anyLog, fc.integer({ min: 10, max: 90 }), (log, minutes) => {
+        const u = read(log);
+        const steps = order(u);
+        const week = fill(steps, 1, 3, minutes);
+        const r = ring(u, steps, week);
+        expect(r.flames).toHaveLength(u.lifts.reduce((n, l) => n + Math.max(1, Math.round(l.weekly)), 0));
+        expect(new Set(r.flames.map((f) => f.angle.toFixed(6))).size).toBe(r.flames.length);
+        expect(r.flames.filter((f) => f.lit === 1)).toHaveLength([...sets(week).values()].reduce((a, b) => a + b, 0));
+      }),
+      { numRuns: 150 },
+    );
+  });
+});
