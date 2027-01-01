@@ -83,7 +83,10 @@ export function Save({ sessions, settings, unit, connected, again, slipped, fini
       <p role="status" className="said">
         Saved. {list(titles)} {titles.length === 1 ? "is" : "are"} in your Hevy routines. Start{" "}
         {titles.length === 1 ? "it" : "one"} at the gym
-        {finish ? "." : ", then come back here to see what held."}
+        {finish ? "." : ", then come back here to see what held."}{" "}
+        <a href="https://hevy.com/routines" target="_blank" rel="noreferrer">
+          See it in Hevy
+        </a>
         {state.spare.length > 0 &&
           ` ${list(state.spare)} ${state.spare.length === 1 ? "is" : "are"} no longer part of it, and you can delete ${state.spare.length === 1 ? "it" : "them"} in Hevy.`}
       </p>

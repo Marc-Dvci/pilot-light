@@ -255,14 +255,21 @@ function warmUpsFor({ exercise, best }: UsualLift, { lifts }: Session): number {
   return lifts.some((l) => l.warmUps > 0) ? own : Math.max(2, own);
 }
 
-/** The length of the smallest week that reaches every muscle the lifter trains: minutes for each of its workouts. */
-export function pilotMinutes(steps: Step[], sessions: number, perSet: number): number {
-  const week = fill(
-    steps.filter((s) => DONE.has(s.why)),
-    sessions,
-    perSet,
-    Infinity,
-  );
+/** The smallest share of the usual sets that a study of keeping strength and muscle has tried (Bickel and others, 2011). */
+export const STUDIED = 1 / 9;
+/**
+ * The sets that the smallest week starts from. One each for a few lifts can be very little next to a big week, so when they are less than half of what a
+ * study has tried, it starts there instead.
+ */
+export function least(steps: Step[], usualSets: number): number {
+  const few = steps.filter((s) => DONE.has(s.why)).length;
+  return few < (usualSets * STUDIED) / 2 ? Math.min(steps.length, Math.ceil(usualSets * STUDIED)) : few;
+}
+
+/** The length of the smallest week: every muscle the lifter trains, and no fewer sets than `sets`. Minutes for each of its workouts. */
+export function pilotMinutes(steps: Step[], sessions: number, perSet: number, sets = 0): number {
+  const few = steps.filter((s) => DONE.has(s.why)).length;
+  const week = fill(steps.slice(0, Math.max(few, sets)), sessions, perSet, Infinity);
   return Math.max(...week.map((w) => w.minutes));
 }
 

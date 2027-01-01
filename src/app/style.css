@@ -112,9 +112,29 @@ header {
   padding-inline: 1.5rem;
   color: #aebac6;
 }
+.what.is-small,
+.down {
+  display: none;
+}
 @media (max-width: 56rem) {
   .what {
     display: none;
+  }
+  .what.is-small {
+    display: block;
+    padding: 0;
+    margin-bottom: 0.5rem;
+  }
+}
+/* On a phone, the burner and the knob come before the workout itself. */
+@media (max-width: 40rem) {
+  .down {
+    display: inline-block;
+    margin-top: 0.5rem;
+    color: var(--flame);
+  }
+  .down.is-off {
+    visibility: hidden;
   }
 }
 .asks {

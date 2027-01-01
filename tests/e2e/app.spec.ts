@@ -401,6 +401,10 @@ test.describe("a connected account", () => {
     expect(writes).toEqual([]);
     await page.getByRole("button", { name: "Save 1 routine" }).click();
     await expect(page.getByRole("status")).toContainText("Saved. Pilot Light is in your Hevy routines.");
+    await expect(page.getByRole("link", { name: "See it in Hevy" })).toHaveAttribute(
+      "href",
+      "https://hevy.com/routines",
+    );
     expect(routines.map((r) => r.title)).toEqual(["Pull", "Pilot Light"]);
     const squat = routines[1]!.exercises.find((e) => e.exercise_template_id === id("Squat (Barbell)"))!;
     expect(squat.rest_seconds, "the rest time of their own routine").toBe(180);
@@ -554,6 +558,37 @@ test.describe("a connected account", () => {
       await expect(page.getByRole("alert")).toHaveCount(0);
       expect(failed).toBe(2);
     });
+
+  test("starts a very big week at a ninth of its sets, and says why", async ({ page }) => {
+    const names = [
+      "Bench Press (Barbell)",
+      "Bent Over Row (Barbell)",
+      "Bicep Curl (Dumbbell)",
+      "Lateral Raise (Dumbbell)",
+    ];
+    const big = [0, 1, 2, 3, 4].flatMap((w) =>
+      [1, 3, 5].map((d) =>
+        workout(
+          d + 7 * w,
+          "Upper",
+          names.map((n): Row => [n, 7, 30, 10]),
+          100,
+        ),
+      ),
+    );
+    await connect(page, { workouts: big });
+    await expect(page.locator(".cap")).toContainText("10 sets");
+    await expect(page.locator(".cap")).toContainText("instead of 84");
+    await expect(page.locator(".controls .lead")).toContainText("keeps a ninth of the sets");
+    await expect(page.locator(".row")).toHaveCount(4);
+  });
+
+  test("leads from the burner to the workout on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await connect(page);
+    await page.getByRole("link", { name: "See the workout" }).click();
+    await expect(page.locator("#week-title")).toBeInViewport();
+  });
 
   test("waits for Hevy's limit on requests, and says so", async ({ page }) => {
     let refused = 0;

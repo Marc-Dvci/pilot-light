@@ -3,7 +3,7 @@ import { LENGTH } from "../core/evidence";
 import { ring } from "../core/flames";
 import { lightWeeks } from "../core/light";
 import { DAY } from "../core/log";
-import { fill, goneOut, lately, order, pilotMinutes, trained, type Choice, type Session } from "../core/plan";
+import { fill, goneOut, lately, least, order, pilotMinutes, trained, type Choice, type Session } from "../core/plan";
 import { extraSets, IN_A_ROW, watch, type Watch } from "../core/watch";
 import { length, pace, usualWeek, START } from "../core/week";
 import { Hob } from "./Hob";
@@ -43,6 +43,7 @@ function signInNotice(): string | undefined {
   if (why) history.replaceState(null, "", location.pathname);
   return why ? NOTICES[why] : undefined;
 }
+const WHAT = "The smallest training week that still reaches every muscle, from your own Hevy log";
 const EVERY = 5;
 /** Minutes a week that are not worth announcing. */
 const LITTLE = 15;
@@ -74,7 +75,9 @@ export function App() {
   const made = useMemo(() => {
     const perSet = pace(workouts, custom).minutes;
     const steps = order(usual, finish ? { choices, done } : { choices, extra: extraSets(watched) });
-    const pilot = pilotMinutes(steps, sessions, perSet);
+    const floor = finish ? 0 : least(steps, usual.sets);
+    const pilot = pilotMinutes(steps, sessions, perSet, floor);
+    const raised = pilot > pilotMinutes(steps, sessions, perSet) + 0.5;
     const shortest =
       Math.ceil(length(steps[0] ? (fill(steps.slice(0, 1), 1, perSet, Infinity)[0]?.sets ?? 1) : 1, perSet) / EVERY) *
       EVERY;
@@ -82,10 +85,10 @@ export function App() {
       Math.ceil(usual.minutes / Math.max(1, usual.perWeek) / EVERY) * EVERY,
       Math.ceil(pilot / EVERY + 3) * EVERY,
     );
-    return { perSet, steps, pilot, stops: stopsFor(shortest, longest, pilot) };
+    return { perSet, steps, pilot, raised, stops: stopsFor(shortest, longest, pilot) };
   }, [usual, workouts, custom, choices, sessions, watched, finish, done]);
 
-  const { perSet, steps, pilot, stops } = made;
+  const { perSet, steps, pilot, raised, stops } = made;
   const wanted = settings.minutes === "pilot" ? pilot : settings.minutes === "usual" ? Infinity : settings.minutes;
   const stop = stops.find((s) => s.at === settings.minutes) ?? nearest(stops, wanted);
   const full = stop.at === "usual";
@@ -156,7 +159,9 @@ export function App() {
       ];
     const theirs = `${whose} usual week is ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)}`;
     const what = atPilot
-      ? "This is the smallest one that still reaches every muscle, at the usual weights."
+      ? raised
+        ? "This one reaches every muscle and keeps a ninth of the sets, the least that a study has tried, at the usual weights."
+        : "This is the smallest one that still reaches every muscle, at the usual weights."
       : "This one keeps the usual weights and drops most of the sets.";
     if (back < LITTLE)
       return [
@@ -178,9 +183,7 @@ export function App() {
           <a className="logo" href="/">
             Pilot Light
           </a>
-          {!log.mine && (
-            <p className="what">The smallest training week that still reaches every muscle, from your own Hevy log</p>
-          )}
+          {!log.mine && <p className="what">{WHAT}</p>}
           <Account log={log} onLeave={() => void leave().finally(() => setSettings(readSettings()))} />
         </header>
         {log.waiting ? (
@@ -213,8 +216,13 @@ export function App() {
                 </p>
               )}
               {log.failed && <Failed retry={retry} />}
+              {!log.mine && <p className="what is-small">{WHAT}</p>}
               <h1 aria-live="polite">{title}</h1>
               <p className="lead">{lead}</p>
+              {/* It keeps its place when there is nothing to lead to, so that the knob below stays under the finger. */}
+              <a className={week.length > 0 && !full ? "down" : "down is-off"} href="#week-title">
+                See the {week.length > 1 ? "workouts" : "workout"}
+              </a>
               {reads === undefined && (
                 <div className="dials">
                   {(!finish || steps.length > 0) && (
@@ -311,7 +319,7 @@ export function App() {
                     : `The ${number(sessions)} workouts`}
               </h2>
               <p className="lead">
-                {explain(atPilot, week, log.mine, finish)}
+                {explain(atPilot, raised, week, log.mine, finish)}
                 {finish
                   ? ""
                   : until > now
@@ -401,12 +409,14 @@ function since({ lifts, workouts }: Watch, next: string, usual: string, unit: Un
 }
 
 /** Which sets these are. */
-function explain(atPilot: boolean, week: Session[], mine: boolean, finish: boolean): string {
+function explain(atPilot: boolean, raised: boolean, week: Session[], mine: boolean, finish: boolean): string {
   return finish
     ? "The lifts that reach what the last seven days left out, the most useful sets first."
-    : atPilot
-      ? `A short list of lifts that reaches every muscle ${mine ? "you train" : "of the usual week"}, with none to spare, and the ones done most often.${alongside(week, mine)}`
-      : "The most useful sets first, as many as fit.";
+    : atPilot && raised
+      ? `The lifts that reach every muscle ${mine ? "you train" : "of the usual week"}, then a set of the others done most.`
+      : atPilot
+        ? `A short list of lifts that reaches every muscle ${mine ? "you train" : "of the usual week"}, with none to spare, and the ones done most often.${alongside(week, mine)}`
+        : "The most useful sets first, as many as fit.";
 }
 
 /** How the sets become minutes, as a sum. */

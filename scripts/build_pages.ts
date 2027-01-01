@@ -35,7 +35,9 @@ writeFileSync(
       <ol>
         <li><b>A short list of lifts that reaches every muscle you train, with none to spare.</b> Quads, chest, back, calves and abs each need a lift of their own, and helping in another one counts for nothing there. Shoulders, arms, glutes, hamstrings and lower back are also
         reached when they help in a bigger lift, which counts as half a set, as in the ${study(41343037, "largest review of weekly sets")}. A squat doesn't count for the hamstrings: in ${study(31230110, "ten weeks of squats")}, they didn't grow. When
-        two lifts would do, the one you do more often stays, and a big lift counts double. A jump is only taken when nothing else trains the legs. This is the pilot light.</li>
+        two lifts would do, the one you do more often stays, and a big lift counts double. A jump is only taken when nothing else trains the legs. This is the pilot light.
+        Next to a big week, a set for a few lifts can be very little. The smallest dose that ${study(21131862, "one study")} tried was a ninth of the earlier one, and over 32 weeks it kept the muscle that young adults had gained, though not that of older ones. So when the list comes to less than half of
+        a ninth, the week starts at a ninth, with one set each for the other lifts you do most.</li>
         <li><b>One more set for a lift that slipped.</b></li>
         <li><b>One set for each of your other lifts,</b> the ones you do most first.</li>
         <li><b>Second sets, then third ones,</b> up to your usual week.</li>

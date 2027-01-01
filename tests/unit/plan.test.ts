@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import table from "../../data/exercises.json";
 import { ring } from "../../src/core/flames";
-import { fill, goneOut, lately, order, pilotMinutes, setsFor, trained, type Session } from "../../src/core/plan";
+import { fill, goneOut, lately, least, order, pilotMinutes, setsFor, trained, type Session } from "../../src/core/plan";
 import { usualWeek } from "../../src/core/week";
 import { id, lift, NAMES, NOW, weeks, workout } from "./make";
 
@@ -145,6 +145,38 @@ describe("the sets that fit", () => {
       ["normal", 100, 6],
       ["normal", 100, 6],
     ]);
+  });
+});
+
+describe("the smallest week next to a big one", () => {
+  const big = (sets: number) =>
+    usualWeek(
+      [1, 8, 15, 22].flatMap((ago) => [
+        workout(ago, "Upper", [
+          lift(NAMES.BENCH, sets, 80, 6),
+          lift(NAMES.ROW, sets, 70, 8),
+          lift(NAMES.CURL, sets, 14),
+        ]),
+        workout(ago + 2, "Arms", [lift("Lateral Raise (Dumbbell)", sets, 10), lift("Triceps Rope Pushdown", sets, 30)]),
+      ]),
+      NOW,
+    );
+  const count = (week: Session[]) => week.reduce((n, s) => n + s.lifts.reduce((k, l) => k + l.sets, 0), 0);
+  it("keeps a ninth of the usual sets when a set for each muscle would be almost nothing", () => {
+    const u = big(20);
+    const steps = order(u);
+    expect(steps.filter((s) => s.why === "muscle")).toHaveLength(2);
+    expect(least(steps, u.sets)).toBe(12);
+    for (const sessions of [1, 2])
+      expect(
+        count(fill(steps, sessions, 3, pilotMinutes(steps, sessions, 3, least(steps, u.sets)))),
+      ).toBeGreaterThanOrEqual(12);
+    // One set for each lift before a second one for any.
+    expect(new Set(steps.slice(0, 5).map((s) => s.lift.id)).size).toBe(5);
+  });
+  it("stays as short as it was next to an ordinary week", () => {
+    expect(least(order(big(4)), big(4).sets)).toBe(2);
+    expect(least(order(usual), usual.sets)).toBe(order(usual).filter((s) => s.why === "muscle").length);
   });
 });
 
