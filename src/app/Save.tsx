@@ -77,7 +77,7 @@ export function Save({ sessions, settings, unit, connected, again, slipped }: Pr
     return (
       <p role="alert" className="said">
         {state.full
-          ? `Hevy's free plan holds four routines, and yours are used up. ${state.saved === 0 ? "Nothing was saved." : `${many(state.saved, "routine")} ${state.saved === 1 ? "was" : "were"} saved.`} Delete one in Hevy and try again.`
+          ? `Hevy's free plan holds four routines, and yours are used up. ${state.saved === 0 ? "Nothing was saved." : `${many(state.saved, "routine")} ${state.saved === 1 ? "was" : "were"} saved.`} ${sessions.length > 1 ? "Delete one in Hevy, or choose once a week, which needs a single routine." : "Delete one in Hevy and try again."}`
           : `Hevy stopped before the end. ${state.saved === 0 ? "Nothing was saved" : `${many(state.saved, "routine")} ${state.saved === 1 ? "was" : "were"} saved`}, and your own are as they were.`}{" "}
         <button className="link" onClick={() => setState({ at: "preview" })}>
           Back

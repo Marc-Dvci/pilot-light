@@ -444,6 +444,7 @@ test.describe("a connected account", () => {
     await page.getByRole("button", { name: "Save 2 routines" }).click();
     await expect(page.getByRole("alert")).toContainText("Hevy's free plan holds four routines");
     await expect(page.getByRole("alert")).toContainText("1 routine was saved");
+    await expect(page.getByRole("alert")).toContainText("or choose once a week, which needs a single routine");
   });
 
   test("follows each lift after the short workouts, without a reload, and proposes the extra set", async ({ page }) => {
