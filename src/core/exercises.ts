@@ -33,7 +33,15 @@ const TABLE = table as unknown as Record<string, [string, string, string, string
 /** Hevy lists the hamstrings as helpers of every squat and leg press. Ten weeks of squats left them as they were (Kubo and others, 2019), so there they don't count. */
 const UNMOVED: Record<Muscle, Muscle> = { quadriceps: "hamstrings" };
 
-function read(t: Template): Exercise {
+/** Hevy files deadlifts under the glutes. To a lifter they are the hinge: what trains the whole back of the legs, which a squat doesn't. */
+const isHinge = (main: string | undefined, helps: string[]): boolean =>
+  main === "glutes" && helps.includes("hamstrings") && helps.includes("lower_back");
+
+function read(raw: Template): Exercise {
+  const { primary_muscle_group: first, secondary_muscle_groups: others = [] } = raw;
+  const t = isHinge(first, others)
+    ? { ...raw, primary_muscle_group: "hamstrings", secondary_muscle_groups: ["glutes", ...others] }
+    : raw;
   const [main] = muscle(t.primary_muscle_group);
   const helps = [...new Set((t.secondary_muscle_groups ?? []).flatMap(muscle))].filter(
     (m) => m !== main && m !== UNMOVED[main ?? ""],

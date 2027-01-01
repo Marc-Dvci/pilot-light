@@ -13,7 +13,7 @@ import { Save } from "./Save";
 import { iso, keepSettings, noon, readSettings, type Settings } from "./settings";
 import { useLog, type Log } from "./useLog";
 import { Week } from "./Week";
-import { day, headline, list, many, number, plain, saved, time, times, capital, dose, type Unit } from "./words";
+import { day, headline, list, many, number, plain, saved, time, times, capital, dose, type Unit, step } from "./words";
 
 const NOTICES: Record<string, string> = {
   declined: "Hevy wasn't connected, because access was declined. You can connect at any time.",
@@ -47,7 +47,7 @@ export function App() {
 
   const { workouts, custom } = log;
   const { sessions, choices } = settings;
-  const usual = useMemo(() => usualWeek(workouts, now, custom), [workouts, custom, now]);
+  const usual = useMemo(() => usualWeek(workouts, now, custom, step(log.unit)), [workouts, custom, now, log.unit]);
   const light = useMemo(() => lightWeeks(workouts, custom), [workouts, custom]);
   const watched = useMemo(() => watch(usual, workouts, now), [usual, workouts, now]);
   const made = useMemo(() => {
@@ -85,15 +85,15 @@ export function App() {
   const inPlan = new Set(week.flatMap((s) => s.lifts.map((l) => l.lift.id)));
   const resting = usual.lifts.filter((l) => !inPlan.has(l.id));
   const atPilot = stop.pilot;
-  const back = usual.minutes - week.reduce((n, s) => n + s.minutes, 0);
+  const spent = week.reduce((n, s) => n + s.minutes, 0);
+  const back = usual.minutes - spent;
   const until = noon(settings.until);
   const slipped = new Set((watched?.lifts ?? []).filter((l) => l.slips > 0).map((l) => l.lift.id));
 
   const whose = log.mine ? "Your" : "This lifter's";
   const [title, lead] = ((): [string, string] => {
     if (reads !== undefined) return [reading(reads), "One flame for every set of your usual week."];
-    if (watched && atPilot)
-      return [progress(watched, now), since(watched, time(minutes), time(usual.minutes), log.unit)];
+    if (watched && atPilot) return [progress(watched, now), since(watched, time(spent), time(usual.minutes), log.unit)];
     const more = setsOf(week) - setsOf(fill(steps, sessions, perSet, pilot));
     const shown = {
       sessions,
@@ -119,7 +119,9 @@ export function App() {
       ];
     return [
       headline(shown, usual),
-      `No time until ${day(until)}? ${theirs}. ${what} It gives back ${saved(back)} a week.`,
+      usual.ended
+        ? `${whose} last ordinary weeks ended on ${day(usual.ended)}, with ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)} a week. ${atPilot ? "This one is the smallest that works every muscle" : "This one is shorter"}, and it starts again lighter.`
+        : `${until > now ? `No time until ${day(until)}? ` : ""}${theirs}. ${what} It gives back ${saved(back)} a week.`,
     ];
   })();
 
@@ -301,7 +303,7 @@ function since({ lifts, workouts }: Watch, next: string, usual: string, unit: Un
     slipped && last
       ? `The usual set is ${dose(slipped.lift.best, unit)}, and the last ${number(IN_A_ROW)} were ${list(last)}.`
       : `${capital(number(workouts.length))} short ${workouts.length === 1 ? "workout" : "workouts"} done.`;
-  return `${why} The next workout takes ${next}${slipped ? " with the extra set" : ""}, where the usual week takes ${usual}.`;
+  return `${why} This week takes ${next}${slipped ? " with the extra set" : ""}, instead of ${usual}.`;
 }
 
 /** Which sets, and how they become minutes. */

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Choice, PlannedLift, Session } from "../core/plan";
 import type { Watched } from "../core/watch";
 import type { UsualLift } from "../core/week";
-import { capital, day, dose, keeps, many, noteFor, number, plain, time, type Unit } from "./words";
+import { capital, day, dose, keeps, many, noteFor, plain, time, type Unit } from "./words";
 
 interface Props {
   sessions: Session[];
@@ -105,11 +105,11 @@ function Row({ planned, seen, unit, choice, open, onOpen, onChoose }: RowProps) 
       {open && (
         <div className="detail">
           <p>
-            {seen && seen.slips > 0
-              ? `It came back low ${seen.slips === 1 ? "twice" : `${number(2 * seen.slips)} times`}, so it gets ${seen.slips === 1 ? "one more set" : `${number(seen.slips)} more sets`}. `
-              : ""}
-            {dose(lift.best, unit)} is your ordinary best for this lift: the middle one of your top sets in four weeks,
-            done on {day(lift.best.start)}. You usually do {many(Math.round(lift.weekly * 10) / 10, "set")} a week.
+            {seen && seen.slips > 0 && "It came back low twice in a row or more, which is what added a set. "}
+            {lift.eased
+              ? `You last did ${dose(lift.eased, unit)}, on ${day(lift.eased.start)}. After that long, it starts again at about 80% of the weight.`
+              : `${dose(lift.best, unit)} is your ordinary best for this lift: the middle one of your top sets in four weeks, done on ${day(lift.best.start)}.`}{" "}
+            You usually do {many(Math.round(lift.weekly * 10) / 10, "set")} a week.
           </p>
           <p>
             Hevy shows this note on the exercise: <q>{noteFor(planned, unit, (seen?.slips ?? 0) > 0)}</q>

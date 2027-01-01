@@ -61,7 +61,12 @@ describe("an exercise", () => {
   it("doesn't credit the hamstrings with a squat, and does with a hinge", () => {
     expect(exercise(id("Squat (Barbell)"), "").helps).toEqual(["glutes"]);
     expect(exercise(id("Leg Press (Machine)"), "").helps).not.toContain("hamstrings");
-    expect(exercise(id("Deadlift (Barbell)"), "").helps).toContain("hamstrings");
+    expect(exercise(id("Back Extension (Hyperextension)"), "").helps).toContain("hamstrings");
+  });
+  it("knows a deadlift as the lift for the back of the legs, and a hip thrust as one for the glutes", () => {
+    expect(exercise(id("Deadlift (Barbell)"), "")).toMatchObject({ main: "hamstrings" });
+    expect(exercise(id("Deadlift (Barbell)"), "").helps).toContain("glutes");
+    expect(exercise(id("Hip Thrust (Barbell)"), "").main).toBe("glutes");
   });
   it("keeps cardio and yoga out of the plan", () => {
     expect(exercise(id("Treadmill"), "").cardio).toBe(true);

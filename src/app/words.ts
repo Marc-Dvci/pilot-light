@@ -88,7 +88,7 @@ export function headline(
   const keeps =
     sessions === 1
       ? `${m} minutes a week keeps it lit`
-      : `${capital(NUMBERS[sessions] ?? "")} workouts of ${m} minutes keep it lit`;
+      : `${capital(NUMBERS[sessions] ?? "")} workouts of up to ${m} minutes keep it lit`;
   return more > 0 ? `${keeps}, with ${many(more, "set")} to spare.` : `${keeps}.`;
 }
 const NUMBERS = ["no", "one", "two", "three", "four", "five", "six"];
@@ -107,10 +107,15 @@ export function saved(minutes: number): string {
 export function noteFor({ lift, sets }: PlannedLift, unit: Unit, slipped = false): string {
   const hard = sets === 1 ? "One hard set" : `${capital(number(sets))} hard sets`;
   const last = `${dose(lift.best, unit)} on ${day(lift.best.start)}`;
+  const at = lift.eased
+    ? `, lighter than your ${dose(lift.eased, unit)} of ${day(lift.eased.start)}`
+    : lift.best.kg
+      ? `, at your usual weight (${last})`
+      : ` (${last})`;
   const goal = lift.best.reps
     ? `Match ${many(lift.best.reps, "rep")} or beat ${lift.best.reps === 1 ? "it" : "them"}`
     : "Match it or beat it";
-  return `${hard}${slipped ? ", because this lift slipped" : ""}. ${goal}, at your usual weight (${last}).`;
+  return `${hard}${slipped ? ", because this lift slipped" : ""}. ${goal}${at}.`;
 }
 /** The note on the routine itself. */
 export const about = (until: number): string =>

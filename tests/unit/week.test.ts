@@ -99,6 +99,20 @@ describe("the usual week", () => {
     const once = Array.from({ length: 45 }, (_, i) => workout(1 + 7 * i, "Push", [lift(NAMES.BENCH, 5)]));
     expect(usualWeek([...once, ...weeks(8, 320)], NOW)).toMatchObject({ perWeek: 1, sets: 5 });
   });
+  it("starts again lighter after months away, from the lifter's own weights", () => {
+    const u = usualWeek(weeks(8, 100), NOW);
+    expect(u.ended).toBe(NOW - 100 * DAY);
+    const bench = u.lifts.find((l) => l.title === NAMES.BENCH)!;
+    expect(bench).toMatchObject({ best: { kg: 62.5, reps: 6 }, eased: { kg: 80 } });
+    expect(usualWeek(weeks(8, 30), NOW).ended, "a month of holidays changes nothing").toBeUndefined();
+  });
+  it("asks for the last set of a lift that has been done since", () => {
+    const back = [workout(3, "Push", [lift(NAMES.BENCH, 3, 70, 8)]), workout(9, "Push", [lift(NAMES.BENCH, 3, 60, 8)])];
+    const u = usualWeek([...back, ...weeks(8, 100)], NOW);
+    const bench = u.lifts.find((l) => l.title === NAMES.BENCH)!;
+    expect(bench.best).toMatchObject({ kg: 70, reps: 8 });
+    expect(bench.eased).toBeUndefined();
+  });
   it("is empty for an empty log", () => expect(usualWeek([], NOW).lifts).toEqual([]));
   it("stays the week before the short ones began", () => {
     const short = [1, 8].map((ago) => workout(ago, "Pilot Light", [lift(NAMES.BENCH, 1, 80, 6)], 20));

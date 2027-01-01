@@ -12,7 +12,7 @@ export interface Watched {
   results: { set: Best; low: boolean }[];
   /** How many times it slipped. Each time adds a set. */
   slips: number;
-  /** slipped: at the latest workout. low: once so far. back: after a slip. */
+  /** slipped: twice in a row or more, up to the latest workout. low: once so far. back: after a slip. */
   state: "held" | "low" | "slipped" | "back";
 }
 export interface Watch {
@@ -38,16 +38,13 @@ export function watch(usual: Usual, all: Workout[], now: number): Watch | undefi
     if (!last) return [];
     let run = 0;
     let slips = 0;
-    let rang = false;
     for (const r of results) {
       run = r.low ? run + 1 : 0;
-      rang = run === IN_A_ROW;
-      if (rang) {
-        slips++;
-        run = 0;
-      }
+      if (run > 0 && run % IN_A_ROW === 0) slips++;
     }
-    return [{ lift, results, slips, state: rang ? "slipped" : last.low ? "low" : slips > 0 ? "back" : "held" }];
+    return [
+      { lift, results, slips, state: run >= IN_A_ROW ? "slipped" : last.low ? "low" : slips > 0 ? "back" : "held" },
+    ];
   });
   return { since, workouts, lifts };
 }

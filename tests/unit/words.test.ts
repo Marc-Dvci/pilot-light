@@ -50,6 +50,16 @@ describe("a routine for Hevy", () => {
     for (const e of exercises) expect(e.pinned_notes[0]!.content).toContain(MARK);
     expect(noteFor({ ...session!.lifts[0]!, sets: 3 }, "kg")).toContain(MARK);
   });
+  it("speaks of a weight only when there is one, and says when it starts again lighter", () => {
+    const [l] = session!.lifts;
+    const pullUp = { ...l!, lift: { ...l!.lift, best: { ...set(null, 9), start: NOW } } };
+    expect(noteFor(pullUp, "kg")).toMatch(/^One hard set\. Match 9 reps or beat them \(9 reps on \d+ \w+( \d+)?\)\.$/);
+    const eased = {
+      ...l!,
+      lift: { ...l!.lift, best: { ...set(80, 6), start: NOW }, eased: { ...set(100, 6), start: NOW } },
+    };
+    expect(noteFor(eased, "kg")).toContain("Match 6 reps or beat them, lighter than your 100\u00a0kg × 6 of ");
+  });
   it("says why there are two sets after a slip", () =>
     expect(noteFor({ ...session!.lifts[0]!, sets: 2 }, "kg", true)).toMatch(
       /^Two hard sets, because this lift slipped\. /,
@@ -61,7 +71,7 @@ describe("the sentence on top", () => {
   const week = { perWeek: 4, minutes: 280 };
   it.each([
     [{}, "43 minutes a week keeps it lit."],
-    [{ sessions: 2, minutes: 29 }, "Two workouts of 29 minutes keep it lit."],
+    [{ sessions: 2, minutes: 29 }, "Two workouts of up to 29 minutes keep it lit."],
     [{ minutes: 60, more: 4 }, "60 minutes a week keeps it lit, with 4 sets to spare."],
     [{ minutes: 60, more: 1 }, "60 minutes a week keeps it lit, with 1 set to spare."],
     [{ minutes: 30, out: ["calves", "abdominals"] }, "In 30 minutes, your calves and abs go out."],

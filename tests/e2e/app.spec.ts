@@ -124,7 +124,7 @@ test.describe("the example", () => {
     await page.goto("/");
     await page.getByLabel("Workouts a week").selectOption("2");
     await page.getByLabel("Last day of the short weeks").fill("2027-02-14");
-    await expect(h1(page)).toHaveText(/^Two workouts of \d+ minutes keep it lit\.$/);
+    await expect(h1(page)).toHaveText(/^Two workouts of up to \d+ minutes keep it lit\.$/);
     await expect(page.locator(".workout")).toHaveCount(2);
     await expect(page.locator("main .lead").first()).toContainText("10 workouts to go until 14 February.");
     await page.reload();
@@ -132,6 +132,7 @@ test.describe("the example", () => {
     await expect(page.locator(".date")).toContainText("14 February");
     await page.getByLabel("Last day of the short weeks").fill("2027-01-01");
     await expect(page.locator("main .lead").first()).toContainText("The short weeks are over");
+    await expect(page.locator(".controls .lead")).not.toContainText("No time until");
   });
 
   test("opens a lift in place, and follows the lifter's own choice", async ({ page }) => {
@@ -339,6 +340,22 @@ test.describe("a connected account", () => {
     await expect(row(page, "My calf thing")).toContainText("Calves");
     await expect(row(page, "Squat (Barbell)")).toContainText("100\u00a0kg × 5");
     await expect(page.getByText("No lift of yours has had four light weeks yet.")).toBeVisible();
+  });
+
+  test("starts someone lighter who comes back after months", async ({ page }) => {
+    await connect(page, {
+      workouts: log.map((w) => ({
+        ...w,
+        start_time: new Date(Date.parse(w.start_time) - 120 * DAY).toISOString(),
+        end_time: new Date(Date.parse(w.end_time) - 120 * DAY).toISOString(),
+      })),
+    });
+    await expect(page.locator(".controls .lead")).toContainText(
+      /^Your last ordinary weeks ended on \d+ \w+( \d+)?, with 2 workouts/,
+    );
+    await expect(row(page, "Squat (Barbell)")).toContainText("80\u00a0kg × 5");
+    await row(page, "Squat (Barbell)").getByRole("button").first().click();
+    await expect(row(page, "Squat (Barbell)")).toContainText("You last did 100\u00a0kg × 5");
   });
 
   test("says so when the usual week is already small", async ({ page }) => {

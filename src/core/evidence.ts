@@ -4,7 +4,7 @@ import published from "../../data/published.json" with { type: "json" };
 const column = (i: number): number => published.people.reduce((n, p) => n + (p[i] ?? 0), 0);
 const people = (i: number): number => published.people.filter((p) => (p[i] ?? 0) > 0).length;
 
-/** The middle of a list of counts, by position: how far off the predicted length was, in percent. */
+/** The middle of a list of counts, by position: how far off the predicted length was, in percent or in minutes. */
 export function middleOf(counts: number[]): number {
   const half = counts.reduce((a, b) => a + b, 0) / 2;
   let seen = 0;
@@ -22,6 +22,6 @@ export const LENGTH = {
   short: {
     workouts: workouts(published.length.short),
     off: middleOf(published.length.short),
-    minutes: published.shortMinutes,
+    minutes: middleOf(published.minutes.short),
   },
 };

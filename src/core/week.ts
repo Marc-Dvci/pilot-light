@@ -13,6 +13,8 @@ export interface UsualLift {
   weekly: number;
   /** The middle one of the best sets of each workout: what they can do on an ordinary day. */
   best: Best;
+  /** After months without this lift, `best` starts lighter than this set, the last one they did. */
+  eased?: Best;
 }
 export interface Usual {
   /** Workouts of the last four weeks of usual training, the latest first. */
@@ -23,6 +25,8 @@ export interface Usual {
   minutes: number;
   sets: number;
   lifts: UsualLift[];
+  /** When those weeks ended, if that is long ago. */
+  ended?: number;
 }
 
 /** For exercises without a weight, a body of 75 kg stands in. Only changes count, and it cancels out of them. */
@@ -108,8 +112,19 @@ function lastOrdinary(latestFirst: Workout[]): number {
   return ends[count.findIndex((n) => n >= (Math.max(...count) * 2) / 3)] ?? -Infinity;
 }
 
-/** The last four weeks of ordinary training, before the first short workout. */
-export function usualWeek(all: Workout[], now: number, custom: Record<string, Template> = {}): Usual {
+/** From here on, a lift starts again lighter: reviews find strength kept for about three weeks without training, and a seventh of it gone after seven. */
+const AWAY = 42 * DAY;
+const EASED = 0.8;
+
+/** What to ask after a long time away: the last set if they have lifted since, or else a lighter version of the usual one. */
+function returning(usual: Best, since: Best | undefined, step: number): Pick<UsualLift, "best" | "eased"> {
+  if (since) return { best: since };
+  const kg = usual.kg && Math.max(step, Math.floor((usual.kg * EASED) / step + 1e-9) * step);
+  return kg ? { best: { ...usual, kg }, eased: usual } : { best: usual };
+}
+
+/** The last four weeks of ordinary training, before the first short workout. `step` is the smallest jump on the rack, in kilograms. */
+export function usualWeek(all: Workout[], now: number, custom: Record<string, Template> = {}, step = 2.5): Usual {
   const since = started(all, now);
   const before = all
     .filter((w) => w.start <= now && w.start < since && !isOurs(w.title) && w.lifts.length > 0)
@@ -123,6 +138,8 @@ export function usualWeek(all: Workout[], now: number, custom: Record<string, Te
   const known = workouts.length < usual.length ? 4 : Math.ceil((latest.start - first.start + DAY) / (7 * DAY));
   const weeks = Math.min(4, Math.max(1, known));
   const perSet = pace(before, custom).minutes;
+  const away = Math.min(now, since) - latest.start > AWAY;
+  const later = before.filter((w) => w.start > end);
   const lifts = new Map<string, UsualLift>();
   let sets = 0;
   let minutes = 0;
@@ -138,7 +155,8 @@ export function usualWeek(all: Workout[], now: number, custom: Record<string, Te
       if (seen) seen.weekly += done / weeks;
       else {
         const best = middle(bests(workouts, about), about);
-        if (best) lifts.set(l.id, { id: l.id, title: about.title, exercise: about, weekly: done / weeks, best });
+        const ask = best && (away ? returning(best, bests(later, about)[0], step) : { best });
+        if (ask) lifts.set(l.id, { id: l.id, title: about.title, exercise: about, weekly: done / weeks, ...ask });
       }
     }
   }
@@ -149,6 +167,7 @@ export function usualWeek(all: Workout[], now: number, custom: Record<string, Te
     minutes: minutes / weeks,
     sets: sets / weeks,
     lifts: [...lifts.values()].sort((a, b) => b.weekly - a.weekly || a.title.localeCompare(b.title)),
+    ...(away ? { ended: latest.start } : {}),
   };
 }
 

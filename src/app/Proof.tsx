@@ -66,7 +66,8 @@ export function Proof({ light, mine, unit, older }: Props) {
           <p>
             One session a week and one set per exercise can keep the strength and muscle of younger adults for up to 32
             weeks, as long as the weight stays heavy, says a{" "}
-            <a href="https://pubmed.ncbi.nlm.nih.gov/33629972/">review from 2021</a>. Among{" "}
+            <a href="https://pubmed.ncbi.nlm.nih.gov/33629972/">review from 2021</a>. Older adults may need two sessions
+            and two or three sets. Among{" "}
             <a href="https://pubmed.ncbi.nlm.nih.gov/21873897/">14 professional soccer players</a>, one session a week
             was enough to keep leg strength through 12 weeks of the season. Those who trained every second week lost
             some.

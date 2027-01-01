@@ -58,6 +58,21 @@ describe("the order of the sets", () => {
     expect(first(3, 5)).toBe("Chest Press (Machine)");
     expect(first(2, 6)).toBe("Chest Fly (Machine)");
   });
+  it("keeps all three lifts of a powerlifter", () => {
+    const log = [1, 8, 15, 22].map((ago) =>
+      workout(ago, "SBD", [
+        lift("Squat (Barbell)", 5, 140, 5),
+        lift("Bench Press (Barbell)", 5, 100, 5),
+        lift("Deadlift (Barbell)", 3, 180, 5),
+      ]),
+    );
+    const first = order(usualWeek(log, NOW)).filter((s) => s.why === "muscle");
+    expect(first.map((s) => s.lift.title).sort()).toEqual([
+      "Bench Press (Barbell)",
+      "Deadlift (Barbell)",
+      "Squat (Barbell)",
+    ]);
+  });
   it("leaves out a muscle that gets less than one set a week", () => {
     const rare = [...weeks(8), workout(2, "Calves", [lift("Seated Calf Raise", 3)])];
     const u = usualWeek(rare, NOW);

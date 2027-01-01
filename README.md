@@ -75,9 +75,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 110 | The usual week, the pace, the order of the sets, the watch, the light weeks, the routine for Hevy, the words. For any log, more minutes never take a set away, and the pilot light reaches every muscle with no useless lift |
+| Unit | 116 | The usual week, the pace, the order of the sets, the watch, the light weeks, the routine for Hevy, the words. For any log, more minutes never take a set away, and the pilot light reaches every muscle with no useless lift |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 32 | The built page at five sizes, a knob that never moves under the finger, saving and saving again, a lift that slips, a routine that only shares the name, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 33 | The built page at five sizes, a knob that never moves under the finger, saving and saving again, a lift that slips, a routine that only shares the name, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 

@@ -26,7 +26,7 @@ writeFileSync(
   "public/method.html",
   page(
     "Method",
-    "How the smallest week is chosen from a Hevy log, how its minutes are counted, and what the studies and 68 published logs say.",
+    "How the smallest week is chosen from a Hevy log, how its minutes are counted, and what the studies and 67 published logs say.",
     `      <h1>How a week is turned down</h1>
       <p>Pilot Light starts from your last four weeks of ordinary training in Hevy: weeks with at least two thirds as many workouts as your busiest ones, so that a month of holidays doesn't pass for your usual one. It puts every one of those sets in a single list, the most useful first. The minutes you have decide how far down the list you go, so
       turning the knob up only ever adds.</p>
@@ -44,7 +44,8 @@ writeFileSync(
 
       <h2>Which weight</h2>
       <p>The one you already lift. For each exercise, the page takes your best set of every workout in those four weeks and picks the middle one: what you can do on an ordinary day. A single or a double is a test of
-      strength, so a longer set is preferred. The first big lift gets two lighter sets before it, at half and three quarters of the weight, and the next big ones get one.</p>
+      strength, so a longer set is preferred. After six weeks or more without a lift, it starts again at 80% of that weight, because reviews
+      find strength slipping ${study(23529287, "after about three weeks without training")}. The first big lift gets two lighter sets before it, at half and three quarters of the weight, and the next big ones get one.</p>
 
       <h2>How long it takes</h2>
       <p>Hevy knows when each of your workouts began and ended. Pilot Light divides the minutes by the number of sets plus three, for getting started and moving around, and takes the median of your last 20 workouts. I

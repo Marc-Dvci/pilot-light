@@ -54,6 +54,16 @@ describe("the watch on each lift", () => {
       0,
     ],
     [
+      "a third low day is still a slip, and adds nothing yet",
+      [
+        [80, 4],
+        [80, 4],
+        [80, 4],
+      ],
+      "slipped",
+      1,
+    ],
+    [
       "a lift that recovers keeps its extra set",
       [
         [80, 4],
