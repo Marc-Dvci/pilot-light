@@ -1,5 +1,5 @@
 import type { Muscle } from "./exercises";
-import type { Session, Step } from "./plan";
+import { trained, type Session, type Step } from "./plan";
 import type { Usual } from "./week";
 
 /** Around the burner, neighbours on the body stay neighbours. */
@@ -39,6 +39,8 @@ export interface Sector {
   sets: number;
   kept: number;
   helped: boolean;
+  /** Part of the usual week, with a set or more in it. */
+  counted: boolean;
 }
 export interface Ring {
   flames: SetFlame[];
@@ -64,6 +66,7 @@ export function ring(usual: Usual, steps: Step[], sessions: Session[], full = fa
     for (let n = 0; n < sets; n++) list.push({ lift: l.id, lit: full || n < (kept.get(l.id) ?? 0) ? 1 : 0 });
     groups.set(muscle, list);
   }
+  const counted = trained(usual.lifts);
   const order = [...groups.keys()].sort((a, b) => AROUND.indexOf(a) - AROUND.indexOf(b));
   const total = [...groups.values()].reduce((n, g) => n + g.length, 0);
   const space = order.length > 1 ? 0.8 : 0;
@@ -83,7 +86,14 @@ export function ring(usual: Usual, steps: Step[], sessions: Session[], full = fa
     [...places]
       .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle) || a - b)
       .forEach((angle, i) => flames.push({ angle, ...(list[i] as { lift: string; lit: number }) }));
-    sectors.push({ muscle, angle: middle, sets: list.length, kept: keeps, helped: keeps === 0 && helped.has(muscle) });
+    sectors.push({
+      muscle,
+      angle: middle,
+      sets: list.length,
+      kept: keeps,
+      helped: keeps === 0 && helped.has(muscle),
+      counted: counted.has(muscle),
+    });
     at -= (list.length + space) * gap;
   }
   return { flames, sectors, gap };

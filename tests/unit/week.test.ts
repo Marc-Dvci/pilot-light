@@ -87,6 +87,18 @@ describe("the usual week", () => {
     expect(usualWeek(weeks(1), NOW)).toMatchObject({ weeks: 1, perWeek: 2 }));
   it("ends at the latest workout, so that weeks off don't count", () =>
     expect(usualWeek(weeks(10, 60), NOW)).toMatchObject({ perWeek: 2, sets: 19 }));
+  it("isn't the month of holidays at the end, nor one workout after a long break", () => {
+    const holidays = [workout(3, "Push", [lift(NAMES.BENCH, 2)]), workout(20, "Push", [lift(NAMES.BENCH, 2)])];
+    expect(usualWeek([...holidays, ...weeks(10, 40)], NOW)).toMatchObject({ perWeek: 2, sets: 19 });
+    expect(usualWeek([workout(1, "Push", [lift(NAMES.BENCH, 2)]), ...weeks(10, 200)], NOW)).toMatchObject({
+      perWeek: 2,
+      sets: 19,
+    });
+  });
+  it("follows someone who has trained less for months", () => {
+    const once = Array.from({ length: 45 }, (_, i) => workout(1 + 7 * i, "Push", [lift(NAMES.BENCH, 5)]));
+    expect(usualWeek([...once, ...weeks(8, 320)], NOW)).toMatchObject({ perWeek: 1, sets: 5 });
+  });
   it("is empty for an empty log", () => expect(usualWeek([], NOW).lifts).toEqual([]));
   it("stays the week before the short ones began", () => {
     const short = [1, 8].map((ago) => workout(ago, "Pilot Light", [lift(NAMES.BENCH, 1, 80, 6)], 20));

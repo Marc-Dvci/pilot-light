@@ -341,6 +341,13 @@ test.describe("a connected account", () => {
     await expect(page.getByText("No lift of yours has had four light weeks yet.")).toBeVisible();
   });
 
+  test("says so when the usual week is already small", async ({ page }) => {
+    await connect(page, { workouts: [0, 1, 2, 3].map((w) => workout(2 + 7 * w, "Push", PUSH, 30)) });
+    await expect(page.locator(".controls .lead")).toContainText(
+      "Your usual week is 1 workout and 30 minutes, so there is little to turn down.",
+    );
+  });
+
   test("saves one routine, only after showing what goes to Hevy", async ({ page }) => {
     const { routines, writes } = await connect(page);
     await page.getByRole("button", { name: "Save it in Hevy" }).click();

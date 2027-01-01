@@ -24,8 +24,8 @@ touched, so the day you have time again they are where you left them.
 |---|---|
 | One problem, solved | A week too busy to train. You get a workout you can do on Monday, and a reason to come back to the page after it |
 | Quick to set up | Connect, Save, confirm. The page opens on the answer, and the knob is there for people who have less time, or more |
-| Saves real time | The example goes from 4 h 40 a week to 43 minutes. In 35 published logs, the median week went from 182 minutes to 33 |
-| Reliable | The minutes come from your own pace, and that rule was tried on 26 other lifters before it went in ([`src/core/week.ts`](src/core/week.ts)). 152 tests, a page that works without WebGL, and a history of ten years read in the background |
+| Saves real time | The example goes from 4 h 40 a week to 43 minutes. In 35 published logs, the median week went from 237 minutes to 37 |
+| Reliable | The minutes come from your own pace, and that rule was tried on 26 other lifters before it went in ([`src/core/week.ts`](src/core/week.ts)). 156 tests, a page that works without WebGL, and a history of ten years read in the background |
 | Fit with Hevy | It reads what you did and gives back one routine, with your rest times and a note on each exercise ([`src/core/save.ts`](src/core/save.ts)) |
 
 Open [pilot-light-hevy.pages.dev](https://pilot-light-hevy.pages.dev) and turn the knob. Without an account the page shows an example, and a link takes it three weeks further, when a lift has slipped. Press **Connect Hevy** to turn down your own week.
@@ -74,9 +74,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 100 | The usual week, the pace, the order of the sets, the watch, the light weeks, the routine for Hevy, the words. For any log, more minutes never take a set away, and the pilot light reaches every muscle with no useless lift |
+| Unit | 103 | The usual week, the pace, the order of the sets, the watch, the light weeks, the routine for Hevy, the words. For any log, more minutes never take a set away, and the pilot light reaches every muscle with no useless lift |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 28 | The built page at five sizes, a knob that never moves under the finger, saving and saving again, a lift that slips, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 29 | The built page at five sizes, a knob that never moves under the finger, saving and saving again, a lift that slips, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 

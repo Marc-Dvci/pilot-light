@@ -76,7 +76,8 @@ export function headline(
   { sessions, minutes, pilot, full, out, more }: Shown,
   usual: { perWeek: number; minutes: number },
 ): string {
-  if (full) return `Your usual week: ${many(Math.round(usual.perWeek), "workout")}, ${time(usual.minutes)}.`;
+  if (full)
+    return `Your usual week: ${many(Math.max(1, Math.round(usual.perWeek)), "workout")}, ${time(usual.minutes)}.`;
   const m = Math.round(minutes);
   if (out.length > 0 && minutes < pilot - 0.5) {
     const names = out.slice(0, out.length === 3 ? 3 : 2).map(muscle);

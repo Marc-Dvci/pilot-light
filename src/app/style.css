@@ -469,7 +469,8 @@ main .lead {
   font-weight: 600;
 }
 .dose b,
-.resting small {
+.resting small,
+.resting .link {
   white-space: nowrap;
 }
 .detail {
@@ -589,9 +590,6 @@ footer {
   .line,
   .seen .line {
     grid-template-columns: 1fr 1.25rem;
-  }
-  .resting li .link {
-    white-space: nowrap;
   }
   .example .link {
     text-align: left;

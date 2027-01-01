@@ -75,7 +75,7 @@ function width({ flames }: Ring): number {
 /** The names of the muscles outside the flames. Where two would touch, the one with fewer sets goes. */
 function spaced(ring: Ring) {
   const shown: (Ring["sectors"][number] & { x: number; y: number })[] = [];
-  for (const s of [...ring.sectors].sort((a, b) => b.sets - a.sets)) {
+  for (const s of [...ring.sectors].filter((s) => s.counted || s.kept > 0).sort((a, b) => b.sets - a.sets)) {
     const back = Math.max(0, Math.sin(s.angle));
     const p = place(s.angle, 9.5 - 2 * back, 0.3 + 5.2 * back);
     const room = (o: { x: number; y: number; muscle: string }) =>

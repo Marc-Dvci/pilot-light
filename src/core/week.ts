@@ -98,19 +98,31 @@ export function pace(all: Workout[], custom: Record<string, Template> = {}): { m
 }
 export const length = (sets: number, perSet: number): number => (sets > 0 ? perSet * (sets + START) : 0);
 
-/** The last four weeks of usual training. They end at the latest usual workout before the first short one, so that weeks off don't count. */
+/** Workouts to look back on for the lifter's ordinary rhythm. */
+const RHYTHM = 40;
+/** The end of the last four weeks of ordinary training: at least two thirds as many workouts as in the busiest four weeks. So a month of holidays, or one workout after a long break, isn't taken for the usual week. */
+function lastOrdinary(latestFirst: Workout[]): number {
+  const ends = latestFirst.slice(0, RHYTHM).map((w) => w.start);
+  const near = latestFirst.slice(0, 2 * RHYTHM);
+  const count = ends.map((end) => near.filter((w) => w.start <= end && w.start > end - WINDOW).length);
+  return ends[count.findIndex((n) => n >= (Math.max(...count) * 2) / 3)] ?? -Infinity;
+}
+
+/** The last four weeks of ordinary training, before the first short workout. */
 export function usualWeek(all: Workout[], now: number, custom: Record<string, Template> = {}): Usual {
   const since = started(all, now);
-  const usual = all
+  const before = all
     .filter((w) => w.start <= now && w.start < since && !isOurs(w.title) && w.lifts.length > 0)
     .sort((a, b) => b.start - a.start);
+  const end = lastOrdinary(before);
+  const usual = before.filter((w) => w.start <= end);
   const [latest] = usual;
   if (!latest) return { workouts: [], weeks: 1, perWeek: 0, minutes: 0, sets: 0, lifts: [] };
   const workouts = usual.filter((w) => w.start > latest.start - WINDOW);
   const first = workouts.at(-1) ?? latest;
   const known = workouts.length < usual.length ? 4 : Math.ceil((latest.start - first.start + DAY) / (7 * DAY));
   const weeks = Math.min(4, Math.max(1, known));
-  const perSet = pace(usual, custom).minutes;
+  const perSet = pace(before, custom).minutes;
   const lifts = new Map<string, UsualLift>();
   let sets = 0;
   let minutes = 0;

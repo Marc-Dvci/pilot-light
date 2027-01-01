@@ -26,6 +26,8 @@ function signInNotice(): string | undefined {
   return why ? NOTICES[why] : undefined;
 }
 const EVERY = 5;
+/** Minutes a week that are not worth announcing. */
+const LITTLE = 15;
 
 export function App() {
   const { log, leave, retry, showExample } = useLog();
@@ -105,12 +107,18 @@ export function App() {
         headline(shown, usual),
         `That is ${total} hard sets. Turn the knob down for the weeks when that can't happen.`,
       ];
+    const theirs = `${whose} usual week is ${many(Math.max(1, Math.round(usual.perWeek)), "workout")} and ${time(usual.minutes)}`;
     const what = atPilot
       ? "This is the smallest one that still works every muscle, at the usual weights."
       : "This one keeps the usual weights and drops most of the sets.";
+    if (back < LITTLE)
+      return [
+        headline(shown, usual),
+        `${theirs}, so there is little to turn down. This one works every muscle once, at the usual weights.`,
+      ];
     return [
       headline(shown, usual),
-      `No time until ${day(until)}? ${whose} usual week is ${many(Math.round(usual.perWeek), "workout")} and ${time(usual.minutes)}. ${what} It gives back ${saved(back)} a week.`,
+      `No time until ${day(until)}? ${theirs}. ${what} It gives back ${saved(back)} a week.`,
     ];
   })();
 

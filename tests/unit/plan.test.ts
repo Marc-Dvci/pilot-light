@@ -48,6 +48,16 @@ describe("the order of the sets", () => {
     );
     expect(order(usualWeek(two, NOW))[0]!.lift.title).toBe("Incline Bench Press (Barbell)");
   });
+  it("prefers a press to a fly, unless the fly is done more than twice as often", () => {
+    const first = (press: number, fly: number) => {
+      const log = [1, 8, 15, 22].map((ago) =>
+        workout(ago, "Push", [lift("Chest Press (Machine)", press), lift("Chest Fly (Machine)", fly)]),
+      );
+      return order(usualWeek(log, NOW))[0]!.lift.title;
+    };
+    expect(first(3, 5)).toBe("Chest Press (Machine)");
+    expect(first(2, 6)).toBe("Chest Fly (Machine)");
+  });
   it("leaves out a muscle that gets less than one set a week", () => {
     const rare = [...weeks(8), workout(2, "Calves", [lift("Seated Calf Raise", 3)])];
     const u = usualWeek(rare, NOW);
@@ -138,7 +148,7 @@ describe("whatever the log", () => {
           for (const s of less) expect(s.minutes).toBeLessThanOrEqual(minutes + 0.5);
         },
       ),
-      { numRuns: 150 },
+      { numRuns: 400, seed: 2027 },
     );
   });
   it("the pilot light reaches every muscle of the usual week, and no lift in it is useless", () => {
@@ -150,7 +160,7 @@ describe("whatever the log", () => {
         expect(goneOut(u, week(steps))).toEqual([]);
         for (const s of steps) expect(goneOut(u, week(steps.filter((o) => o !== s))).length).toBeGreaterThan(0);
       }),
-      { numRuns: 150 },
+      { numRuns: 400, seed: 2027 },
     );
   });
   it("there is one flame for each set, they never share a place, and as many burn as there are sets", () => {
@@ -164,7 +174,7 @@ describe("whatever the log", () => {
         expect(new Set(r.flames.map((f) => f.angle.toFixed(6))).size).toBe(r.flames.length);
         expect(r.flames.filter((f) => f.lit === 1)).toHaveLength([...sets(week).values()].reduce((a, b) => a + b, 0));
       }),
-      { numRuns: 150 },
+      { numRuns: 400, seed: 2027 },
     );
   });
 });

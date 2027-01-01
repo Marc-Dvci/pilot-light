@@ -42,6 +42,8 @@ const gives = ({ exercise: { main, helps } }: UsualLift): [Muscle, number][] => 
   ...(main ? [[main, 1] as [Muscle, number]] : []),
   ...helps.map((m): [Muscle, number] => [m, HELP]),
 ];
+/** How much a lift counts when two would do: the sets it usually gets, twice over for a big one that works two more muscles. */
+const favour = ({ weekly, exercise }: UsualLift): number => weekly * (exercise.helps.length >= 2 ? 2 : 1);
 const enough = (m: Muscle): number => (HELPED.has(m) ? HELP : 1);
 
 /** The muscles that the usual week trains, with the sets of the lifts made for them. */
@@ -78,22 +80,34 @@ function smallest(pool: UsualLift[], asked: UsualLift[], wanted: Map<Muscle, num
       .filter((l) => !chosen.includes(l))
       .map((l) => ({ l, score: score(l) }))
       .filter((c) => c.score > 0)
-      .sort((a, b) => b.score + b.l.weekly - (a.score + a.l.weekly));
+      .sort((a, b) => b.score + favour(b.l) - (a.score + favour(a.l)));
     if (!best) break;
     chosen.push(best.l);
   }
-  // The first picks were made without knowing the later ones: drop what has become useless, then trade for lifts that are done more.
-  const free = () => chosen.filter((l) => !asked.includes(l)).sort((a, b) => a.weekly - b.weekly);
-  for (const l of free()) {
-    const without = chosen.filter((c) => c !== l);
-    if (reachesAll(without, wanted)) chosen.splice(chosen.indexOf(l), 1);
-  }
-  for (const l of free()) {
-    const i = chosen.indexOf(l);
-    const better = pool.find(
-      (c) => c.weekly > l.weekly && !chosen.includes(c) && reachesAll(chosen.with(i, c), wanted),
-    );
-    if (better) chosen[i] = better;
+  // The first picks were made without knowing the later ones: drop what has become useless and trade for lifts that are done more, until nothing changes.
+  const free = () => chosen.filter((l) => !asked.includes(l)).sort((a, b) => favour(a) - favour(b));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const l of free())
+      if (
+        reachesAll(
+          chosen.filter((c) => c !== l),
+          wanted,
+        )
+      ) {
+        chosen.splice(chosen.indexOf(l), 1);
+        changed = true;
+      }
+    for (const l of free()) {
+      const i = chosen.indexOf(l);
+      const better = pool.find(
+        (c) => favour(c) > favour(l) && !chosen.includes(c) && reachesAll(chosen.with(i, c), wanted),
+      );
+      if (better) {
+        chosen[i] = better;
+        changed = true;
+      }
+    }
   }
   return chosen;
 }
